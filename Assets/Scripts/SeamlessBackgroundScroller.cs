@@ -1,103 +1,42 @@
+using System;
 using UnityEngine;
 
 /// <summary>
-/// 横に並んだ2枚のQuadを無限スクロールさせる。
-///
-/// ループ時にマテリアルを入れ替えることで、
-/// 異なる2枚の画像でも表示の連続性を維持する。
-///
-/// 前提条件:
-/// - 2枚のQuadは同じ幅
-/// - 2枚目は1枚目の右隣に配置
-/// - 画面のワールド幅がタイル幅以下
+/// 横方向に並んだ3枚のQuadを使用して、
+/// 背景を継ぎ目なく無限スクロールさせる。
+/// 2種類のマテリアルを交互に配置することで、
+/// ループ前後の画像の連続性を維持する。
 /// </summary>
+[DisallowMultipleComponent]
 public sealed class SeamlessBackgroundScroller : MonoBehaviour
 {
+    private const float PositionTolerance = 0.001f;
+
     [Header("Scroll Settings")]
+    [Tooltip("1秒あたりのスクロール距離（ワールド単位）")]
     [SerializeField, Min(0f)]
     private float _scrollSpeed = 0.5f;
 
-    [SerializeField, Min(0.01f)]
-    private float _tileWidth = 18f;
-
     [Header("Tile Renderers")]
     [SerializeField] private MeshRenderer _firstTile;
-
     [SerializeField] private MeshRenderer _secondTile;
+    [SerializeField] private MeshRenderer _thirdTile;
 
+    private float _tileWidth;
     private Vector3 _initialPosition;
-    private float _startTime;
+    private double _startTime;
 
     private Material _materialA;
     private Material _materialB;
 
-    private int _previousLoopIndex = -1;
+    private bool _isMaterialOrderSwapped;
 
     private void Start()
     {
-        if (_firstTile == null ||
-            _secondTile == null ||
-            _firstTile == _secondTile)
+        if (!TryInitialize())
         {
-            Debug.LogError(
-                "SeamlessBackgroundScroller: " +
-                "2つの異なるMeshRendererを設定してください。",
-                this);
-
             enabled = false;
-            return;
         }
-
-        // 元のマテリアルを保持する。
-        _materialA = _firstTile.sharedMaterial;
-        _materialB = _secondTile.sharedMaterial;
-
-        if (_materialA == null || _materialB == null)
-        {
-            Debug.LogError(
-                "SeamlessBackgroundScroller: " +
-                "背景マテリアルが設定されていません。",
-                this);
-
-            enabled = false;
-            return;
-        }
-
-        // Quadの間隔が設定値と一致しているか確認する。
-        float actualDistance =
-            _secondTile.bounds.center.x -
-            _firstTile.bounds.center.x;
-
-        if (Mathf.Abs(actualDistance - _tileWidth) > 0.01f)
-        {
-            Debug.LogWarning(
-                "SeamlessBackgroundScroller: " +
-                $"Quad間隔({actualDistance})と" +
-                $"Tile Width({_tileWidth})が一致していません。",
-                this);
-        }
-
-        // 画面幅がタイル幅を超えると、
-        // マテリアルの切り替えが見える可能性がある。
-        Camera camera = Camera.main;
-
-        if (camera != null && camera.orthographic)
-        {
-            float cameraWidth =
-                2f * camera.orthographicSize * camera.aspect;
-
-            if (cameraWidth > _tileWidth)
-            {
-                Debug.LogWarning(
-                    "SeamlessBackgroundScroller: " +
-                    $"カメラ幅({cameraWidth})が" +
-                    $"タイル幅({_tileWidth})を超えています。",
-                    this);
-            }
-        }
-
-        _initialPosition = transform.position;
-        _startTime = Time.time;
     }
 
     private void Update()
@@ -107,35 +46,233 @@ public sealed class SeamlessBackgroundScroller : MonoBehaviour
             return;
         }
 
-        float elapsed = Time.time - _startTime;
+        double elapsedTime = Time.timeAsDouble - _startTime;
+        double totalDistance = elapsedTime * _scrollSpeed;
 
-        // スクロールした累計距離。
-        float totalDistance = elapsed * _scrollSpeed;
-
-        // 何回ループしたかを計算する。
-        int loopIndex = Mathf.FloorToInt(
-            totalDistance / _tileWidth);
-
-        // 1タイル分の範囲内で移動する。
-        float offset = Mathf.Repeat(
-            totalDistance,
-            _tileWidth);
+        // 1タイル分の移動距離を周期として座標を更新する
+        double loopIndex = Math.Floor(totalDistance / _tileWidth);
+        float offset = (float)(totalDistance % _tileWidth);
 
         transform.position =
             _initialPosition + Vector3.left * offset;
 
-        // ループが切り替わったときだけマテリアルを更新。
-        if (loopIndex != _previousLoopIndex)
+        // ループ回数の偶奇によって画像の並び順を決定する
+        bool shouldSwap = loopIndex % 2d != 0d;
+
+        if (shouldSwap != _isMaterialOrderSwapped)
         {
-            bool swapped = (loopIndex % 2) != 0;
-
-            _firstTile.sharedMaterial =
-                swapped ? _materialB : _materialA;
-
-            _secondTile.sharedMaterial =
-                swapped ? _materialA : _materialB;
-
-            _previousLoopIndex = loopIndex;
+            ApplyMaterialOrder(shouldSwap);
         }
+    }
+
+    /// <summary>
+    /// タイルの参照・配置を検証し、
+    /// スクロールに必要な初期状態を取得する。
+    /// </summary>
+    private bool TryInitialize()
+    {
+        if (!ValidateTileReferences())
+        {
+            return false;
+        }
+
+        _materialA = _firstTile.sharedMaterial;
+        _materialB = _secondTile.sharedMaterial;
+
+        if (_materialA == null ||
+            _materialB == null ||
+            _thirdTile.sharedMaterial != _materialA)
+        {
+            Debug.LogError(
+                "背景マテリアルをA・B・Aの順番で設定してください。",
+                this);
+
+            return false;
+        }
+
+        Bounds firstBounds = _firstTile.bounds;
+        Bounds secondBounds = _secondTile.bounds;
+        Bounds thirdBounds = _thirdTile.bounds;
+
+        // TransformのScaleではなく、実際のワールド幅を使用する
+        _tileWidth = firstBounds.size.x;
+
+        if (_tileWidth <= PositionTolerance)
+        {
+            Debug.LogError(
+                "背景タイルの幅が不正です。",
+                this);
+
+            return false;
+        }
+
+        if (!ValidateTileLayout(
+                firstBounds,
+                secondBounds,
+                thirdBounds))
+        {
+            return false;
+        }
+
+        if (!ValidateCameraCoverage(firstBounds, thirdBounds))
+        {
+            return false;
+        }
+
+        _initialPosition = transform.position;
+        _startTime = Time.timeAsDouble;
+
+        ApplyMaterialOrder(false);
+
+        return true;
+    }
+
+    /// <summary>
+    /// 3枚の異なるタイルが同じルートに属しているか検証する
+    /// </summary>
+    private bool ValidateTileReferences()
+    {
+        if (_firstTile == null ||
+            _secondTile == null ||
+            _thirdTile == null ||
+            _firstTile == _secondTile ||
+            _firstTile == _thirdTile ||
+            _secondTile == _thirdTile)
+        {
+            Debug.LogError(
+                "3つの異なるMeshRendererを設定してください。",
+                this);
+
+            return false;
+        }
+
+        if (!BelongsToScroller(_firstTile) ||
+            !BelongsToScroller(_secondTile) ||
+            !BelongsToScroller(_thirdTile))
+        {
+            Debug.LogError(
+                "すべての背景タイルを同じスクロールルートに配置してください。",
+                this);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool BelongsToScroller(MeshRenderer tile)
+    {
+        Transform tileTransform = tile.transform;
+
+        return tileTransform == transform ||
+               tileTransform.IsChildOf(transform);
+    }
+
+    /// <summary>
+    /// タイルのサイズと配置が連続しているか検証する
+    /// </summary>
+    private bool ValidateTileLayout(
+        Bounds first,
+        Bounds second,
+        Bounds third)
+    {
+        bool hasEqualSize =
+            IsApproximatelyEqual(first.size.x, second.size.x) &&
+            IsApproximatelyEqual(first.size.x, third.size.x) &&
+            IsApproximatelyEqual(first.size.y, second.size.y) &&
+            IsApproximatelyEqual(first.size.y, third.size.y);
+
+        bool hasEqualHeight =
+            IsApproximatelyEqual(first.center.y, second.center.y) &&
+            IsApproximatelyEqual(first.center.y, third.center.y);
+
+        // 隣接するタイルの端が一致していることを確認する
+        bool isAdjacent =
+            IsApproximatelyEqual(first.max.x, second.min.x) &&
+            IsApproximatelyEqual(second.max.x, third.min.x);
+
+        if (!hasEqualSize || !hasEqualHeight || !isAdjacent)
+        {
+            Debug.LogError(
+                "背景タイルのサイズ、Y座標、または横方向の配置が不正です。",
+                this);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// スクロール中もカメラの描画範囲を
+    /// 背景タイルで覆えるか検証する。
+    /// </summary>
+    private bool ValidateCameraCoverage(Bounds first, Bounds third)
+    {
+        Camera mainCamera = Camera.main;
+
+        if (mainCamera == null || !mainCamera.orthographic)
+        {
+            Debug.LogError(
+                "OrthographicのMain Cameraが必要です。",
+                this);
+
+            return false;
+        }
+
+        float cameraHalfHeight = mainCamera.orthographicSize;
+        float cameraHalfWidth = cameraHalfHeight * mainCamera.aspect;
+
+        Vector3 cameraPosition = mainCamera.transform.position;
+
+        float cameraLeft = cameraPosition.x - cameraHalfWidth;
+        float cameraRight = cameraPosition.x + cameraHalfWidth;
+        float cameraBottom = cameraPosition.y - cameraHalfHeight;
+        float cameraTop = cameraPosition.y + cameraHalfHeight;
+
+        // 左端は初期位置、右端はループ直前が最も厳しい条件となる
+        bool coversHorizontally =
+            first.min.x <= cameraLeft + PositionTolerance &&
+            third.max.x - _tileWidth >=
+                cameraRight - PositionTolerance;
+
+        bool coversVertically =
+            first.min.y <= cameraBottom + PositionTolerance &&
+            first.max.y >= cameraTop - PositionTolerance;
+
+        if (!coversHorizontally || !coversVertically)
+        {
+            Debug.LogError(
+                "背景タイルがカメラの描画範囲を覆っていません。",
+                this);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// ループ回数に応じてA・B・AまたはB・A・Bを配置する。
+    /// マテリアルの複製やアセット自体の変更は行わない。
+    /// </summary>
+    private void ApplyMaterialOrder(bool isSwapped)
+    {
+        Material outerMaterial =
+            isSwapped ? _materialB : _materialA;
+
+        Material innerMaterial =
+            isSwapped ? _materialA : _materialB;
+
+        _firstTile.sharedMaterial = outerMaterial;
+        _secondTile.sharedMaterial = innerMaterial;
+        _thirdTile.sharedMaterial = outerMaterial;
+
+        _isMaterialOrderSwapped = isSwapped;
+    }
+
+    private static bool IsApproximatelyEqual(float a, float b)
+    {
+        return Mathf.Abs(a - b) <= PositionTolerance;
     }
 }
