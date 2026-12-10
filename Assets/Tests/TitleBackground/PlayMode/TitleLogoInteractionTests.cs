@@ -762,6 +762,77 @@ public sealed class TitleLogoInteractionInputTests
                results[0].gameObject == target;
     }
 
+    /// <summary>
+    /// Canvasの表示範囲内にある、ロゴの矩形外の座標を取得する。
+    /// </summary>
+    private Vector2 FindPointOutsideLogo()
+    {
+        RectTransform canvasRect =
+            _canvasGo.GetComponent<RectTransform>();
+
+        Rect bounds = canvasRect.rect;
+
+        Vector2[] normalizedCandidates =
+        {
+            new Vector2(0.1f, 0.1f),
+            new Vector2(0.9f, 0.1f),
+            new Vector2(0.1f, 0.9f),
+            new Vector2(0.9f, 0.9f),
+            new Vector2(0.5f, 0.1f),
+            new Vector2(0.5f, 0.9f),
+            new Vector2(0.1f, 0.5f),
+            new Vector2(0.9f, 0.5f)
+        };
+
+        foreach (Vector2 candidate in normalizedCandidates)
+        {
+            // 正規化座標をCanvasのローカル座標に変換する。
+            Vector3 localPoint = new Vector3(
+                Mathf.Lerp(bounds.xMin, bounds.xMax, candidate.x),
+                Mathf.Lerp(bounds.yMin, bounds.yMax, candidate.y),
+                0f);
+
+            // Canvasのローカル座標からスクリーン座標へ変換する。
+            Vector3 worldPoint =
+                canvasRect.TransformPoint(localPoint);
+
+            Vector2 screenPoint =
+                RectTransformUtility.WorldToScreenPoint(
+                    null, worldPoint);
+
+            // Canvas内に存在することを確認する。
+            if (!RectTransformUtility.RectangleContainsScreenPoint(
+                    canvasRect, screenPoint, null))
+            {
+                continue;
+            }
+
+            // ロゴの矩形内に存在する座標は除外する。
+            if (RectTransformUtility.RectangleContainsScreenPoint(
+                    _rect, screenPoint, null))
+            {
+                continue;
+            }
+
+            // 実際のUI Raycastでもロゴが検出されないことを確認する。
+            if (IsTopHit(_logoGo, screenPoint))
+            {
+                continue;
+            }
+
+            return screenPoint;
+        }
+
+        Assert.Fail(
+            "Canvas内にロゴ外のテスト用座標を確保できませんでした。" +
+            $" Canvas: {canvasRect.rect}," +
+            $" Logo: {_rect.rect}");
+
+        // Assert.Failによってテストは失敗するため、
+        // この戻り値は通常使用されない。
+        return Vector2.zero;
+    }
+
     private IEnumerator RealClick(Vector2 screenPoint)
     {
         _fixture.Move(_mouse.position, screenPoint);
@@ -794,16 +865,56 @@ public sealed class TitleLogoInteractionInputTests
     [UnityTest]
     public IEnumerator OutsideClick_DoesNotStartReaction()
     {
-        Vector2 point = Vector2.zero;
+        RectTransform canvasRect =
+            _canvasGo.GetComponent<RectTransform>();
+
+        Canvas.ForceUpdateCanvases();
+
+        // テスト用Canvasの有効な描画範囲を確認する。
+        Assert.That(
+            canvasRect.rect.width,
+            Is.GreaterThan(0f),
+            "Canvasの幅が不正です。");
+
+        Assert.That(
+            canvasRect.rect.height,
+            Is.GreaterThan(0f),
+            "Canvasの高さが不正です。");
+
+        // Gameビューのサイズに依存せず、
+        // Canvas内にロゴ外の領域を確保する。
+        Vector2 originalSize = _rect.sizeDelta;
+
+        float scale = Mathf.Min(
+            1f,
+            canvasRect.rect.width * 0.5f / originalSize.x,
+            canvasRect.rect.height * 0.5f / originalSize.y);
+
+        _rect.sizeDelta = originalSize * scale;
+
+        Canvas.ForceUpdateCanvases();
+
+        yield return null;
+
+        Canvas.ForceUpdateCanvases();
+
+        Vector2 point = FindPointOutsideLogo();
+
+        Assert.IsFalse(
+            RectTransformUtility.RectangleContainsScreenPoint(
+                _rect, point, null),
+            "テスト用の座標がロゴの矩形内にあります。");
 
         Assert.IsFalse(
             IsTopHit(_logoGo, point),
-            "テスト用のロゴ外座標がロゴに重なっています。");
+            "テスト用のロゴ外座標でロゴが検出されました。");
 
         yield return RealClick(point);
 
-        Assert.IsFalse(TitleLogoTestAccess.Get<bool>(
-            _controller, "_isReacting"));
+        Assert.IsFalse(
+            TitleLogoTestAccess.Get<bool>(
+                _controller, "_isReacting"),
+            "ロゴ外のクリックによってリアクションが開始されました。");
     }
 
     [UnityTest]
