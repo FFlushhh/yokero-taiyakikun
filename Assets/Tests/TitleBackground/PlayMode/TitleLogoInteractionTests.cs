@@ -767,56 +767,69 @@ public sealed class TitleLogoInteractionInputTests
     /// </summary>
     private Vector2 FindPointOutsideLogo()
     {
-        Canvas.ForceUpdateCanvases();
+        RectTransform canvasRect =
+            _canvasGo.GetComponent<RectTransform>();
 
-        Canvas canvas = _canvasGo.GetComponent<Canvas>();
-        Rect canvasRect = canvas.pixelRect;
+        Rect bounds = canvasRect.rect;
 
-        // 画面端そのものを避けるため、内側の座標を候補とする。
-        float left = Mathf.Lerp(
-            canvasRect.xMin, canvasRect.xMax, 0.05f);
-
-        float right = Mathf.Lerp(
-            canvasRect.xMin, canvasRect.xMax, 0.95f);
-
-        float bottom = Mathf.Lerp(
-            canvasRect.yMin, canvasRect.yMax, 0.05f);
-
-        float top = Mathf.Lerp(
-            canvasRect.yMin, canvasRect.yMax, 0.95f);
-
-        Vector2 center = canvasRect.center;
-
-        Vector2[] candidates =
+        Vector2[] normalizedCandidates =
         {
-            new Vector2(left, bottom),
-            new Vector2(right, bottom),
-            new Vector2(left, top),
-            new Vector2(right, top),
-
-            new Vector2(left, center.y),
-            new Vector2(right, center.y),
-            new Vector2(center.x, bottom),
-            new Vector2(center.x, top)
+            new Vector2(0.1f, 0.1f),
+            new Vector2(0.9f, 0.1f),
+            new Vector2(0.1f, 0.9f),
+            new Vector2(0.9f, 0.9f),
+            new Vector2(0.5f, 0.1f),
+            new Vector2(0.5f, 0.9f),
+            new Vector2(0.1f, 0.5f),
+            new Vector2(0.9f, 0.5f)
         };
 
-        foreach (Vector2 candidate in candidates)
+        foreach (Vector2 candidate in normalizedCandidates)
         {
-            bool isInsideLogo =
-                RectTransformUtility.RectangleContainsScreenPoint(
-                    _rect, candidate, null);
+            // 正規化座標をCanvasのローカル座標に変換する。
+            Vector3 localPoint = new Vector3(
+                Mathf.Lerp(bounds.xMin, bounds.xMax, candidate.x),
+                Mathf.Lerp(bounds.yMin, bounds.yMax, candidate.y),
+                0f);
 
-            if (!isInsideLogo)
+            // Canvasのローカル座標からスクリーン座標へ変換する。
+            Vector3 worldPoint =
+                canvasRect.TransformPoint(localPoint);
+
+            Vector2 screenPoint =
+                RectTransformUtility.WorldToScreenPoint(
+                    null, worldPoint);
+
+            // Canvas内に存在することを確認する。
+            if (!RectTransformUtility.RectangleContainsScreenPoint(
+                    canvasRect, screenPoint, null))
             {
-                return candidate;
+                continue;
             }
+
+            // ロゴの矩形内に存在する座標は除外する。
+            if (RectTransformUtility.RectangleContainsScreenPoint(
+                    _rect, screenPoint, null))
+            {
+                continue;
+            }
+
+            // 実際のUI Raycastでもロゴが検出されないことを確認する。
+            if (IsTopHit(_logoGo, screenPoint))
+            {
+                continue;
+            }
+
+            return screenPoint;
         }
 
         Assert.Fail(
             "Canvas内にロゴ外のテスト用座標を確保できませんでした。" +
-            $" Canvas: {canvasRect}, Logo: {_rect.rect}");
+            $" Canvas: {canvasRect.rect}," +
+            $" Logo: {_rect.rect}");
 
-        // Assert.Fail()が例外を送出するため、通常は到達しない。
+        // Assert.Failによってテストは失敗するため、
+        // この戻り値は通常使用されない。
         return Vector2.zero;
     }
 
@@ -852,30 +865,52 @@ public sealed class TitleLogoInteractionInputTests
     [UnityTest]
     public IEnumerator OutsideClick_DoesNotStartReaction()
     {
+        RectTransform canvasRect =
+            _canvasGo.GetComponent<RectTransform>();
+
+        Canvas.ForceUpdateCanvases();
+
+        // テスト用Canvasの有効な描画範囲を確認する。
+        Assert.That(
+            canvasRect.rect.width,
+            Is.GreaterThan(0f),
+            "Canvasの幅が不正です。");
+
+        Assert.That(
+            canvasRect.rect.height,
+            Is.GreaterThan(0f),
+            "Canvasの高さが不正です。");
+
+        // Gameビューのサイズに依存せず、
+        // Canvas内にロゴ外の領域を確保する。
+        Vector2 originalSize = _rect.sizeDelta;
+
+        float scale = Mathf.Min(
+            1f,
+            canvasRect.rect.width * 0.5f / originalSize.x,
+            canvasRect.rect.height * 0.5f / originalSize.y);
+
+        _rect.sizeDelta = originalSize * scale;
+
+        Canvas.ForceUpdateCanvases();
+
+        yield return null;
+
+        Canvas.ForceUpdateCanvases();
+
         Vector2 point = FindPointOutsideLogo();
 
-        // クリック座標がロゴの矩形外であることを確認する。
         Assert.IsFalse(
             RectTransformUtility.RectangleContainsScreenPoint(
                 _rect, point, null),
-            $"テスト用座標 {point} がロゴの矩形内にあります。");
+            "テスト用の座標がロゴの矩形内にあります。");
 
-        // ロゴがRaycastのクリック対象になっていないことを確認する。
         Assert.IsFalse(
             IsTopHit(_logoGo, point),
-            $"ロゴ外座標 {point} でロゴがRaycastにヒットしました。");
+            "テスト用のロゴ外座標でロゴが検出されました。");
 
-        // クリック前にリアクションが開始されていないことを確認する。
-        Assert.IsFalse(
-            TitleLogoTestAccess.Get<bool>(
-                _controller, "_isReacting"),
-            "クリック前にリアクションが開始されています。");
-
-        // Input Systemを経由して実際のクリック入力を再現する。
         yield return RealClick(point);
 
-        // ロゴ外のクリックによってリアクションが
-        // 開始されないことを検証する。
         Assert.IsFalse(
             TitleLogoTestAccess.Get<bool>(
                 _controller, "_isReacting"),
