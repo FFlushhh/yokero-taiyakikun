@@ -1,0 +1,554 @@
+/*
+ * ResultSceneConfigurationTests.cs
+ *
+ * 【テスト対象】
+ * Assets/Scenes/ResultScene.unity
+ *
+ * 【目的】
+ * 背景の切り替えに必要なScene設定を保証する。
+ *
+ * 【主なテスト内容】
+ * - ResultManagerの参照
+ * - 背景の親子関係
+ * - Transform設定
+ * - SpriteRendererとSprite
+ * - 初期表示状態
+ * - 共通UIとの分離
+ * - Missing Script
+ * - 旧背景の無効化
+ *
+ * 【テスト方式】
+ * Edit Mode / NUnit
+ */
+
+using System;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+public sealed class ResultSceneConfigurationTests
+{
+    private const string ScenePath =
+        "Assets/Scenes/ResultScene.unity";
+
+    private const BindingFlags FieldFlags =
+        BindingFlags.Instance |
+        BindingFlags.Public |
+        BindingFlags.NonPublic;
+
+    private Scene _scene;
+    private bool _openedScene;
+
+    private Component _resultManager;
+
+    private GameObject _backgroundParent;
+    private GameObject _gameOverRoot;
+    private GameObject _gameClearRoot;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _openedScene = false;
+
+        _scene = SceneManager.GetSceneByPath(ScenePath);
+
+        if (!_scene.IsValid() || !_scene.isLoaded)
+        {
+            _scene = EditorSceneManager.OpenScene(
+                ScenePath,
+                OpenSceneMode.Additive);
+
+            _openedScene = true;
+        }
+
+        Assert.That(_scene.IsValid(), Is.True);
+        Assert.That(_scene.isLoaded, Is.True);
+
+        Assert.That(_scene.isDirty, Is.False,
+            "ResultSceneを保存してからテストを実行してください。");
+
+        Type managerType = Type.GetType(
+            "ResultManager, Assembly-CSharp");
+
+        Assert.That(managerType, Is.Not.Null);
+
+        Component[] managers = _scene
+            .GetRootGameObjects()
+            .SelectMany(root =>
+                root.GetComponentsInChildren(
+                    managerType, true))
+            .ToArray();
+
+        Assert.That(managers.Length, Is.EqualTo(1),
+            "ResultManagerは1つだけ存在する必要があります。");
+
+        _resultManager = managers[0];
+
+        _backgroundParent = FindUniqueObject(
+            "ResultBackgroundRoot");
+
+        _gameOverRoot = FindUniqueObject(
+            "GameOverBackgroundRoot");
+
+        _gameClearRoot = FindUniqueObject(
+            "GameClearBackgroundRoot");
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        // テストが開いたSceneだけを閉じる。
+        if (_openedScene &&
+            _scene.IsValid() &&
+            _scene.isLoaded)
+        {
+            EditorSceneManager.CloseScene(
+                _scene, true);
+        }
+
+        _openedScene = false;
+    }
+
+    // ----------------------------------------
+    // Inspector参照
+    // ----------------------------------------
+
+    [Test]
+    public void ResultManager_ReferencesCorrectBackgrounds()
+    {
+        Assert.That(
+            GetField("_gameOverBackgroundRoot"),
+            Is.SameAs(_gameOverRoot));
+
+        Assert.That(
+            GetField("_gameClearBackgroundRoot"),
+            Is.SameAs(_gameClearRoot));
+
+        Assert.That(
+            _gameOverRoot,
+            Is.Not.SameAs(_gameClearRoot));
+    }
+
+    [Test]
+    public void ClearTime_IsExactlySixtySeconds()
+    {
+        float clearTime =
+            (float)GetField("_gameClearTime");
+
+        Assert.That(clearTime, Is.EqualTo(60f));
+
+        Assert.That(float.IsNaN(clearTime), Is.False);
+        Assert.That(float.IsInfinity(clearTime), Is.False);
+    }
+
+    [Test]
+    public void ResultManager_IsEnabled()
+    {
+        Assert.That(
+            _resultManager.gameObject.activeInHierarchy,
+            Is.True);
+
+        Behaviour behaviour = _resultManager as Behaviour;
+
+        Assert.That(behaviour, Is.Not.Null);
+        Assert.That(behaviour.enabled, Is.True);
+    }
+
+    // ----------------------------------------
+    // Hierarchy
+    // ----------------------------------------
+
+    [Test]
+    public void BackgroundRoots_AreSiblings()
+    {
+        Assert.That(
+            _gameOverRoot.transform.parent,
+            Is.SameAs(_backgroundParent.transform));
+
+        Assert.That(
+            _gameClearRoot.transform.parent,
+            Is.SameAs(_backgroundParent.transform));
+
+        Assert.That(
+            _gameOverRoot.transform.IsChildOf(
+                _gameClearRoot.transform),
+            Is.False);
+
+        Assert.That(
+            _gameClearRoot.transform.IsChildOf(
+                _gameOverRoot.transform),
+            Is.False);
+    }
+
+    [Test]
+    public void BackgroundParent_IsActive()
+    {
+        Assert.That(
+            _backgroundParent.activeInHierarchy,
+            Is.True);
+    }
+
+    [Test]
+    public void BackgroundRoots_HaveExpectedInitialState()
+    {
+        Assert.That(
+            _gameOverRoot.activeSelf,
+            Is.True);
+
+        Assert.That(
+            _gameClearRoot.activeSelf,
+            Is.False);
+    }
+
+    [Test]
+    public void ResultManager_IsOutsideBothBackgroundRoots()
+    {
+        Assert.That(
+            IsInsideBackground(
+                _resultManager.transform),
+            Is.False);
+    }
+
+    // ----------------------------------------
+    // Transform
+    // ----------------------------------------
+
+    [Test]
+    public void BackgroundParent_HasIdentityTransform()
+    {
+        AssertIdentityTransform(
+            _backgroundParent.transform);
+
+        Assert.That(
+            _backgroundParent.transform.position,
+            Is.EqualTo(Vector3.zero),
+            "背景全体のワールド座標がずれています。");
+    }
+
+    [Test]
+    public void GameOverRoot_HasIdentityTransform()
+    {
+        AssertIdentityTransform(
+            _gameOverRoot.transform);
+    }
+
+    [Test]
+    public void GameClearRoot_HasIdentityTransform()
+    {
+        AssertIdentityTransform(
+            _gameClearRoot.transform);
+    }
+
+    // ----------------------------------------
+    // 背景画像と素材
+    // ----------------------------------------
+
+    [Test]
+    public void BaseBackgrounds_HaveValidDistinctSprites()
+    {
+        SpriteRenderer overRenderer =
+            GetBaseRenderer(
+                _gameOverRoot,
+                "BG_Base_GameOver");
+
+        SpriteRenderer clearRenderer =
+            GetBaseRenderer(
+                _gameClearRoot,
+                "BG_Base_GameClear");
+
+        Assert.That(
+            overRenderer.sprite,
+            Is.Not.SameAs(clearRenderer.sprite),
+            "両方に同じ背景Spriteが設定されています。");
+    }
+
+    [Test]
+    public void BackgroundRoots_HaveAtLeastOneSpriteRenderer()
+    {
+        Assert.That(
+            _gameOverRoot
+                .GetComponentsInChildren<SpriteRenderer>(true)
+                .Length,
+            Is.GreaterThan(0));
+
+        Assert.That(
+            _gameClearRoot
+                .GetComponentsInChildren<SpriteRenderer>(true)
+                .Length,
+            Is.GreaterThan(0));
+    }
+
+    [Test]
+    public void BaseBackgrounds_AreCentered()
+    {
+        SpriteRenderer overRenderer =
+            GetBaseRenderer(
+                _gameOverRoot,
+                "BG_Base_GameOver");
+
+        SpriteRenderer clearRenderer =
+            GetBaseRenderer(
+                _gameClearRoot,
+                "BG_Base_GameClear");
+
+        AssertCentered(overRenderer);
+        AssertCentered(clearRenderer);
+    }
+
+    [Test]
+    public void Backgrounds_HaveNoMissingScripts()
+    {
+        AssertNoMissingScripts(_backgroundParent);
+    }
+
+    [Test]
+    public void LegacyBackgrounds_AreNotVisible()
+    {
+        string[] legacyNames =
+        {
+            "BG_Base_old",
+            "orig_big_0"
+        };
+
+        foreach (Transform item in GetAllTransforms())
+        {
+            if (!legacyNames.Contains(item.name))
+            {
+                continue;
+            }
+
+            Assert.That(
+                item.gameObject.activeSelf,
+                Is.False,
+                $"{item.name}が有効になっています。");
+        }
+    }
+
+    // ----------------------------------------
+    // 共通UIとの分離
+    // ----------------------------------------
+
+    [TestCase("survivalTimeText")]
+    [TestCase("rankingText")]
+    [TestCase("retryButton")]
+    [TestCase("backToTitleButton")]
+    public void SharedUI_IsAssignedAndOutsideBackgrounds(
+        string fieldName)
+    {
+        Component ui = GetField(fieldName) as Component;
+
+        Assert.That(ui, Is.Not.Null,
+            $"{fieldName}が設定されていません。");
+
+        Assert.That(
+            IsInsideBackground(ui.transform),
+            Is.False,
+            $"{fieldName}が背景切り替えの影響を受けます。");
+
+        Canvas canvas =
+            ui.GetComponentInParent<Canvas>(true);
+
+        Assert.That(canvas, Is.Not.Null,
+            $"{fieldName}がCanvasの配下にありません。");
+    }
+
+    [Test]
+    public void ResultSceneEntrance_IsCorrectlyConfigured()
+    {
+        Type entranceType = Type.GetType(
+            "ResultSceneEntrance, Assembly-CSharp");
+
+        Assert.That(entranceType, Is.Not.Null);
+
+        Component[] entrances = _scene
+            .GetRootGameObjects()
+            .SelectMany(root =>
+                root.GetComponentsInChildren(
+                    entranceType, true))
+            .ToArray();
+
+        Assert.That(entrances.Length, Is.EqualTo(1));
+
+        Component entrance = entrances[0];
+
+        Assert.That(
+            entrance.gameObject.activeInHierarchy,
+            Is.True);
+
+        Assert.That(
+            ((Behaviour)entrance).enabled,
+            Is.True);
+
+        Assert.That(
+            ReadField(entrance, "_resultManager"),
+            Is.SameAs(_resultManager));
+
+        Component overlay =
+            ReadField(entrance, "_transitionOverlay")
+                as Component;
+
+        Assert.That(overlay, Is.Not.Null);
+
+        Assert.That(
+            IsInsideBackground(overlay.transform),
+            Is.False,
+            "フェード用Overlayが背景の子になっています。");
+
+        Assert.That(
+            IsInsideBackground(entrance.transform),
+            Is.False);
+    }
+
+    // ----------------------------------------
+    // 補助メソッド
+    // ----------------------------------------
+
+    private Transform[] GetAllTransforms()
+    {
+        return _scene.GetRootGameObjects()
+            .SelectMany(root =>
+                root.GetComponentsInChildren<Transform>(true))
+            .ToArray();
+    }
+
+    private GameObject FindUniqueObject(string name)
+    {
+        Transform[] matches = GetAllTransforms()
+            .Where(item => item.name == name)
+            .ToArray();
+
+        Assert.That(matches.Length, Is.EqualTo(1),
+            $"{name}が存在しないか、重複しています。");
+
+        return matches[0].gameObject;
+    }
+
+    private object GetField(string name)
+    {
+        return ReadField(_resultManager, name);
+    }
+
+    private static object ReadField(
+        Component target,
+        string name)
+    {
+        FieldInfo field = target.GetType()
+            .GetField(name, FieldFlags);
+
+        Assert.That(field, Is.Not.Null,
+            $"フィールド{name}が見つかりません。");
+
+        return field.GetValue(target);
+    }
+
+    private bool IsInsideBackground(Transform target)
+    {
+        return target == _gameOverRoot.transform ||
+               target == _gameClearRoot.transform ||
+               target.IsChildOf(_gameOverRoot.transform) ||
+               target.IsChildOf(_gameClearRoot.transform);
+    }
+
+    private static void AssertIdentityTransform(
+        Transform target)
+    {
+        Assert.That(
+            target.localPosition,
+            Is.EqualTo(Vector3.zero),
+            $"{target.name}のPositionがずれています。");
+
+        Assert.That(
+            Quaternion.Angle(
+                target.localRotation,
+                Quaternion.identity),
+            Is.LessThan(0.01f),
+            $"{target.name}のRotationがずれています。");
+
+        Assert.That(
+            target.localScale,
+            Is.EqualTo(Vector3.one),
+            $"{target.name}のScaleが不正です。");
+    }
+
+    private static SpriteRenderer GetBaseRenderer(
+        GameObject root,
+        string name)
+    {
+        Transform[] matches = root
+            .GetComponentsInChildren<Transform>(true)
+            .Where(item => item.name == name)
+            .ToArray();
+
+        Assert.That(matches.Length, Is.EqualTo(1),
+            $"{name}が存在しないか、重複しています。");
+
+        SpriteRenderer renderer =
+            matches[0].GetComponent<SpriteRenderer>();
+
+        Assert.That(renderer, Is.Not.Null);
+        Assert.That(renderer.sprite, Is.Not.Null);
+        Assert.That(renderer.enabled, Is.True);
+
+        Assert.That(
+            renderer.color.a,
+            Is.GreaterThan(0f));
+
+        // 背景ルート以外の中間階層で、
+        // 意図せず無効化されていないことを確認する。
+        Transform current = renderer.transform;
+
+        while (current != root.transform)
+        {
+            Assert.That(
+                current.gameObject.activeSelf,
+                Is.True,
+                $"{current.name}が無効になっています。");
+
+            current = current.parent;
+        }
+
+        return renderer;
+    }
+
+    private static void AssertCentered(
+        SpriteRenderer renderer)
+    {
+        Assert.That(
+            renderer.transform.localPosition.x,
+            Is.EqualTo(0f).Within(0.001f));
+
+        Assert.That(
+            renderer.transform.localPosition.y,
+            Is.EqualTo(0f).Within(0.001f));
+
+        Assert.That(
+            renderer.bounds.center.x,
+            Is.EqualTo(0f).Within(0.01f));
+
+        Assert.That(
+            renderer.bounds.center.y,
+            Is.EqualTo(0f).Within(0.01f));
+    }
+
+    private static void AssertNoMissingScripts(
+        GameObject root)
+    {
+        foreach (Transform item in
+            root.GetComponentsInChildren<Transform>(true))
+        {
+            Component[] components =
+                item.GetComponents<Component>();
+
+            foreach (Component component in components)
+            {
+                Assert.That(
+                    component == null,
+                    Is.False,
+                    $"{item.name}にMissing Scriptがあります。");
+            }
+        }
+    }
+}

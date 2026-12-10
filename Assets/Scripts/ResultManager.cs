@@ -31,6 +31,13 @@ public class ResultManager : MonoBehaviour
     public float showButtonsDelay = 1.0f; // ランキング表示からボタン表示までの待機時間
     public float highlightDuration = 0.8f; // 新記録ハイライト演出時間
 
+    [Header("Result Background")]
+    [SerializeField] private GameObject _gameOverBackgroundRoot;
+    [SerializeField] private GameObject _gameClearBackgroundRoot;
+
+    [SerializeField, Min(0f)]
+    private float _gameClearTime = 60f;
+
     [Header("Audio Sources")]
     [SerializeField] private AudioSource _bgm;        // リザルトBGM
     [SerializeField] private AudioSource _startSound; // ボタン押下時の効果音
@@ -47,6 +54,9 @@ public class ResultManager : MonoBehaviour
         lastTime = PlayerPrefs.GetFloat(
             "LastSurvivalTime",
             0f);
+
+        // 生存時間に応じて背景オブジェクト群を切り替える。
+        UpdateResultBackground();
 
         survivalTimeText.text =
             $"Survival Time: {lastTime:F2}s";
@@ -96,6 +106,48 @@ public class ResultManager : MonoBehaviour
         {
             _bgm.loop = true;
             _bgm.Play();
+        }
+    }
+
+    /// <summary>
+    /// 生存時間に応じてリザルト背景を切り替える。
+    /// 背景画像・装飾・アニメーション・エフェクトを
+    /// 親GameObject単位で一括管理する。
+    /// </summary>
+    private void UpdateResultBackground()
+    {
+        if (_gameOverBackgroundRoot == null
+            || _gameClearBackgroundRoot == null)
+        {
+            Debug.LogError(
+                "ResultManager: 背景オブジェクトが未設定です。",
+                this);
+
+            return;
+        }
+
+        if (_gameOverBackgroundRoot == _gameClearBackgroundRoot)
+        {
+            Debug.LogError(
+                "ResultManager: 同一の背景オブジェクトが設定されています。",
+                this);
+
+            return;
+        }
+
+        // クリア条件を満たしているか判定する。
+        bool isGameClear = lastTime >= _gameClearTime;
+
+        // 表示対象ではない背景を先に無効化する。
+        if (isGameClear)
+        {
+            _gameOverBackgroundRoot.SetActive(false);
+            _gameClearBackgroundRoot.SetActive(true);
+        }
+        else
+        {
+            _gameClearBackgroundRoot.SetActive(false);
+            _gameOverBackgroundRoot.SetActive(true);
         }
     }
     
