@@ -5,18 +5,24 @@
  * ResultManager.UpdateResultBackground()
  *
  * 【目的】
- * 生存時間によるリザルト背景の切り替え処理を保証する。
+ * 生存時間に応じたリザルト背景の切り替え処理が
+ * 正しく動作することを検証する。
  *
  * 【主なテスト内容】
- * - 60秒を境界とするクリア判定
+ * - 60秒を境界とするゲームクリア判定
  * - 背景の排他制御
- * - 子オブジェクトの表示制御
- * - Transformの維持
+ * - 初期表示状態に依存しない背景選択
+ * - 子オブジェクトの表示状態の維持
+ * - 背景のTransformの維持
  * - 繰り返し実行時の安定性
- * - Inspector参照の異常系
+ * - カスタムクリア条件への対応
+ * - 背景参照の未設定および重複設定
  *
  * 【テスト方式】
  * Edit Mode / NUnit
+ *
+ * ※テスト用GameObjectを生成し、リフレクションを利用して
+ *   背景切り替え処理を単独で検証する。
  */
 
 using System;
@@ -381,7 +387,7 @@ public sealed class ResultBackgroundEditModeTests
 
     private void ApplySurvivalTime(float survivalTime)
     {
-        SetField("lastTime", survivalTime);
+        SetField("_lastTime", survivalTime);
 
         _updateBackgroundMethod.Invoke(
             _resultManager, null);
