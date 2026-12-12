@@ -1,35 +1,75 @@
-using UnityEngine;
+using System;
+using System.Text;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
-using System.Collections;
 
 /// <summary>
-/// 【ResultManager】
-/// リザルト画面の管理を行うクラス。
-/// - 生存時間の表示
-/// - ランキングの更新・表示
-/// - 新記録の演出
-/// - 「リトライ」「タイトルへ戻る」ボタン制御
-/// 
-/// 対象シーン：ResultScene
-/// アタッチ先：ResultManager オブジェクト
+/// リザルト画面の背景、ランキング、表示演出および
+/// ボタン操作を管理する。
+/// ランキング圏外の場合は表示演出のスキップを許可し、
+/// 演出終了直後の誤操作とシーン遷移の多重実行を防止する。
 /// </summary>
-public class ResultManager : MonoBehaviour
+public sealed class ResultManager : MonoBehaviour
 {
+    private const int RankingCount = 5;
+    private const int NoRankIndex = -1;
+
+    private const string SurvivalTimeKey = "LastSurvivalTime";
+    private const string RankingKeyPrefix = "Rank";
+    private const string TitleSceneName = "TitleScene";
+
+    private const float HighlightSpeed = 4f;
+    private const float HighlightMinAlpha = 0.5f;
+
+    private enum PresentationState
+    {
+        WaitingForEntrance,
+        Presenting,
+        WaitingForInputRelease,
+        Ready,
+        Transitioning,
+        Stopped
+    }
+
     [Header("UI References")]
-    public TMP_Text survivalTimeText;     // 生存時間表示用テキスト
-    public TMP_Text rankingText;          // ランキング表示用テキスト
-    public Button retryButton;            // リトライボタン
-    public Button backToTitleButton;      // タイトルへ戻るボタン
+    [FormerlySerializedAs("survivalTimeText")]
+    [SerializeField] private TMP_Text _survivalTimeText;
+
+    [FormerlySerializedAs("rankingText")]
+    [SerializeField] private TMP_Text _rankingText;
+
+    [FormerlySerializedAs("retryButton")]
+    [SerializeField] private Button _retryButton;
+
+    [FormerlySerializedAs("backToTitleButton")]
+    [SerializeField] private Button _backToTitleButton;
+
+    [SerializeField] private Image _inputBlocker;
 
     [Header("Scene Transition")]
     [SerializeField] private DiveSceneTransition _diveTransition;
-    
+
     [Header("Sequence Timing (seconds)")]
-    public float showRankingDelay = 1.5f; // 生存時間表示からランキング表示までの待機時間
-    public float showButtonsDelay = 1.0f; // ランキング表示からボタン表示までの待機時間
-    public float highlightDuration = 0.8f; // 新記録ハイライト演出時間
+    [FormerlySerializedAs("showRankingDelay")]
+    [SerializeField, Min(0f)]
+    private float _showRankingDelay = 1.5f;
+
+    [FormerlySerializedAs("showButtonsDelay")]
+    [SerializeField, Min(0f)]
+    private float _showButtonsDelay = 1f;
+
+    [FormerlySerializedAs("highlightDuration")]
+    [SerializeField, Min(0f)]
+    private float _highlightDuration = 0.8f;
+
+    [SerializeField, Min(0f)]
+    private float _inputQuietDuration = 0.25f;
 
     [Header("Result Background")]
     [SerializeField] private GameObject _gameOverBackgroundRoot;
@@ -39,85 +79,360 @@ public class ResultManager : MonoBehaviour
     private float _gameClearTime = 60f;
 
     [Header("Audio Sources")]
-    [SerializeField] private AudioSource _bgm;        // リザルトBGM
-    [SerializeField] private AudioSource _startSound; // ボタン押下時の効果音
+    [SerializeField] private AudioSource _bgm;
+    [SerializeField] private AudioSource _startSound;
 
-    private float lastTime;       // 今回の生存時間
-    private float[] ranks = new float[5]; // 上位5位のランキング
-    private int newRankIndex = -1;        // 今回のプレイで更新された順位（-1=なし）
-    
-    private bool _presentationStarted;
+    private readonly float[] _ranks = new float[RankingCount];
+
+    private PresentationState _state =
+        PresentationState.WaitingForEntrance;
+
+    private CancellationTokenSource _presentationCts;
+
+    private float _lastTime;
+    private int _newRankIndex = NoRankIndex;
+
+    private bool _isSkipRequested;
+    private bool _hasApplicationFocus;
+
+    private int _presentationStartFrame;
+    private double _lastInputTime;
+
+    private bool CanSkip => _newRankIndex == NoRankIndex;
 
     private void Awake()
     {
-        // 前回プレイの生存時間を取得する。
-        lastTime = PlayerPrefs.GetFloat(
-            "LastSurvivalTime",
+        _hasApplicationFocus = Application.isFocused;
+
+        _lastTime = PlayerPrefs.GetFloat(
+            SurvivalTimeKey,
             0f);
 
-        // 生存時間に応じて背景オブジェクト群を切り替える。
         UpdateResultBackground();
 
-        survivalTimeText.text =
-            $"Survival Time: {lastTime:F2}s";
+        if (!ValidatePresentationReferences())
+        {
+            _state = PresentationState.Stopped;
+            enabled = false;
+            return;
+        }
 
-        // フェード解除が完了するまで結果UIを表示しない。
-        survivalTimeText.gameObject.SetActive(false);
-        rankingText.gameObject.SetActive(false);
-        retryButton.gameObject.SetActive(false);
-        backToTitleButton.gameObject.SetActive(false);
+        InitializePresentationUI();
 
-        // ランキングの計算・保存処理は既存仕様を維持する。
         LoadRanking();
         UpdateRanking();
     }
 
-    // /// <summary>
-    // /// デバッグ用：Ctrl+Rでランキングリセット
-    // /// </summary>
-    // private void Update()
-    // {
-    //     if (Input.GetKey(KeyCode.LeftControl) && Input.GetKeyDown(KeyCode.R))
-    //     {
-    //         ClearRanking();
-    //     }
-    // }
-
-    /// <summary>
-    /// Scene遷移演出が完了した後に結果表示を開始する。
-    /// </summary>
-    public void BeginResultPresentation()
+    private void OnDisable()
     {
-        if (_presentationStarted)
+        _state = PresentationState.Stopped;
+
+        CancelPresentation();
+
+        // 無効化中に外部からボタン操作されないようにする。
+        SetInputLocked(true);
+
+        if (_rankingText != null)
+        {
+            _rankingText.alpha = 1f;
+        }
+    }
+
+    private void OnApplicationFocus(bool hasFocus)
+    {
+        _hasApplicationFocus = hasFocus;
+        _lastInputTime = Time.unscaledTimeAsDouble;
+
+        if (_state != PresentationState.Ready)
         {
             return;
         }
 
-        _presentationStarted = true;
+        // フォーカス復帰時のクリックが
+        // ボタン操作として処理されることを防ぐ。
+        _state = PresentationState.WaitingForInputRelease;
 
-        // 生存時間を表示する。
-        survivalTimeText.gameObject.SetActive(true);
+        SetInputLocked(true);
+        StartInputReleaseWait();
+    }
 
-        // 既存のランキング・ボタン表示シーケンスを開始する。
-        StartCoroutine(ShowResultSequence());
+    /// <summary>
+    /// シーン遷移演出の完了後にリザルトの表示を開始する。
+    /// </summary>
+    public void BeginResultPresentation()
+    {
+        if (!isActiveAndEnabled ||
+            _state != PresentationState.WaitingForEntrance)
+        {
+            return;
+        }
 
-        // リザルトBGMを開始する。
+        _state = PresentationState.Presenting;
+        _isSkipRequested = false;
+        _presentationStartFrame = Time.frameCount;
+
+        _survivalTimeText.gameObject.SetActive(true);
+
         if (_bgm != null)
         {
             _bgm.loop = true;
             _bgm.Play();
         }
+
+        CancellationToken cancellationToken =
+            CreatePresentationToken();
+
+        ShowResultSequenceAsync(cancellationToken).Forget();
+    }
+
+    private bool ValidatePresentationReferences()
+    {
+        if (_survivalTimeText != null &&
+            _rankingText != null &&
+            _retryButton != null &&
+            _backToTitleButton != null &&
+            _inputBlocker != null)
+        {
+            return true;
+        }
+
+        Debug.LogError(
+            "ResultManager: リザルトUIの参照が未設定です。",
+            this);
+
+        return false;
+    }
+
+    private void InitializePresentationUI()
+    {
+        _survivalTimeText.text =
+            $"Survival Time: {_lastTime:F2}s";
+
+        _rankingText.alpha = 1f;
+
+        _survivalTimeText.gameObject.SetActive(false);
+        _rankingText.gameObject.SetActive(false);
+        _retryButton.gameObject.SetActive(false);
+        _backToTitleButton.gameObject.SetActive(false);
+
+        // 透明なImageを使用して演出中のUI入力を遮断する。
+        _inputBlocker.color = Color.clear;
+        _inputBlocker.raycastTarget = true;
+        _inputBlocker.alphaHitTestMinimumThreshold = 0f;
+
+        SetInputLocked(true);
+    }
+
+    private CancellationToken CreatePresentationToken()
+    {
+        CancelPresentation();
+
+        _presentationCts =
+            CancellationTokenSource.CreateLinkedTokenSource(
+                destroyCancellationToken);
+
+        return _presentationCts.Token;
+    }
+
+    private void CancelPresentation()
+    {
+        if (_presentationCts == null)
+        {
+            return;
+        }
+
+        _presentationCts.Cancel();
+        _presentationCts.Dispose();
+        _presentationCts = null;
+    }
+
+    /// <summary>
+    /// 生存時間、ランキング、新記録演出、ボタンを順に表示する。
+    /// </summary>
+    private async UniTask ShowResultSequenceAsync(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await WaitForPresentationDelayAsync(
+                _showRankingDelay,
+                cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            UpdateRankingDisplay();
+            _rankingText.gameObject.SetActive(true);
+
+            if (!CanSkip)
+            {
+                await HighlightNewRecordAsync(
+                    cancellationToken);
+            }
+
+            await WaitForPresentationDelayAsync(
+                _showButtonsDelay,
+                cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            ShowResultButtons();
+
+            await WaitForInputReleaseAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            // 無効化または破棄による正常な処理終了
+        }
+    }
+
+    /// <summary>
+    /// 非スケール時間で表示間隔を待機する。
+    /// スキップ要求を受け付けた場合は残りの待機を省略する。
+    /// </summary>
+    private async UniTask WaitForPresentationDelayAsync(
+        float duration,
+        CancellationToken cancellationToken)
+    {
+        double endTime =
+            Time.unscaledTimeAsDouble +
+            Mathf.Max(0f, duration);
+
+        while (!_isSkipRequested &&
+               Time.unscaledTimeAsDouble < endTime)
+        {
+            // uGUIの入力処理後に状態を更新し、
+            // 同一フレーム内のクリックの持ち越しを防ぐ。
+            await UniTask.NextFrame(
+                PlayerLoopTiming.LastPostLateUpdate,
+                cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (CanSkip &&
+                _hasApplicationFocus &&
+                Time.frameCount != _presentationStartFrame &&
+                Mouse.current != null &&
+                Mouse.current.leftButton.wasPressedThisFrame)
+            {
+                _isSkipRequested = true;
+            }
+        }
+    }
+
+    private void ShowResultButtons()
+    {
+        SetInputLocked(true);
+
+        _retryButton.gameObject.SetActive(true);
+        _backToTitleButton.gameObject.SetActive(true);
+
+        _state = PresentationState.WaitingForInputRelease;
+        _lastInputTime = Time.unscaledTimeAsDouble;
+    }
+
+    private void StartInputReleaseWait()
+    {
+        CancellationToken cancellationToken =
+            CreatePresentationToken();
+
+        RestoreInputAsync(cancellationToken).Forget();
+    }
+
+    private async UniTask RestoreInputAsync(
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await WaitForInputReleaseAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            // 無効化または破棄による正常な処理終了
+        }
+    }
+
+    /// <summary>
+    /// マウスボタンが解放され、一定時間入力されていない
+    /// ことを確認してからボタン操作を許可する。
+    /// </summary>
+    private async UniTask WaitForInputReleaseAsync(
+        CancellationToken cancellationToken)
+    {
+        _lastInputTime = Time.unscaledTimeAsDouble;
+
+        while (true)
+        {
+            await UniTask.NextFrame(
+                PlayerLoopTiming.LastPostLateUpdate,
+                cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            double currentTime = Time.unscaledTimeAsDouble;
+
+            if (!_hasApplicationFocus ||
+                Mouse.current == null)
+            {
+                _lastInputTime = currentTime;
+                continue;
+            }
+
+            Mouse mouse = Mouse.current;
+
+            bool hasInput =
+                mouse.leftButton.isPressed ||
+                mouse.leftButton.wasPressedThisFrame ||
+                mouse.leftButton.wasReleasedThisFrame;
+
+            if (hasInput)
+            {
+                _lastInputTime = currentTime;
+                continue;
+            }
+
+            double quietDuration =
+                currentTime - _lastInputTime;
+
+            if (quietDuration <
+                Mathf.Max(0f, _inputQuietDuration))
+            {
+                continue;
+            }
+
+            _state = PresentationState.Ready;
+            SetInputLocked(false);
+
+            return;
+        }
+    }
+
+    private void SetInputLocked(bool isLocked)
+    {
+        if (_retryButton != null)
+        {
+            _retryButton.interactable = !isLocked;
+        }
+
+        if (_backToTitleButton != null)
+        {
+            _backToTitleButton.interactable = !isLocked;
+        }
+
+        if (_inputBlocker != null)
+        {
+            _inputBlocker.gameObject.SetActive(isLocked);
+        }
     }
 
     /// <summary>
     /// 生存時間に応じてリザルト背景を切り替える。
-    /// 背景画像・装飾・アニメーション・エフェクトを
-    /// 親GameObject単位で一括管理する。
     /// </summary>
     private void UpdateResultBackground()
     {
-        if (_gameOverBackgroundRoot == null
-            || _gameClearBackgroundRoot == null)
+        if (_gameOverBackgroundRoot == null ||
+            _gameClearBackgroundRoot == null)
         {
             Debug.LogError(
                 "ResultManager: 背景オブジェクトが未設定です。",
@@ -126,7 +441,8 @@ public class ResultManager : MonoBehaviour
             return;
         }
 
-        if (_gameOverBackgroundRoot == _gameClearBackgroundRoot)
+        if (_gameOverBackgroundRoot ==
+            _gameClearBackgroundRoot)
         {
             Debug.LogError(
                 "ResultManager: 同一の背景オブジェクトが設定されています。",
@@ -135,10 +451,9 @@ public class ResultManager : MonoBehaviour
             return;
         }
 
-        // クリア条件を満たしているか判定する。
-        bool isGameClear = lastTime >= _gameClearTime;
+        bool isGameClear = _lastTime >= _gameClearTime;
 
-        // 表示対象ではない背景を先に無効化する。
+        // 非表示側を先に無効化し、背景の同時表示を防ぐ。
         if (isGameClear)
         {
             _gameOverBackgroundRoot.SetActive(false);
@@ -150,138 +465,206 @@ public class ResultManager : MonoBehaviour
             _gameOverBackgroundRoot.SetActive(true);
         }
     }
-    
-    /// <summary>
-    /// PlayerPrefsからランキングを読み込む
-    /// </summary>
+
     private void LoadRanking()
     {
-        for (int i = 0; i < 5; i++)
-            ranks[i] = PlayerPrefs.GetFloat($"Rank{i + 1}", 0f);
+        for (int i = 0; i < RankingCount; i++)
+        {
+            _ranks[i] = PlayerPrefs.GetFloat(
+                $"{RankingKeyPrefix}{i + 1}",
+                0f);
+        }
     }
 
     /// <summary>
-    /// 今回の生存時間をランキングに反映
+    /// 今回の生存時間をランキングに反映して保存する。
     /// </summary>
     private void UpdateRanking()
     {
-        for (int i = 0; i < 5; i++)
+        _newRankIndex = NoRankIndex;
+
+        for (int i = 0; i < RankingCount; i++)
         {
-            if (lastTime > ranks[i])
+            if (_lastTime <= _ranks[i])
             {
-                // ランキングを下にずらして挿入
-                for (int j = 4; j > i; j--)
-                    ranks[j] = ranks[j - 1];
-                ranks[i] = lastTime;
-                newRankIndex = i;
-                break;
+                continue;
             }
+
+            // 下位の記録から移動し、
+            // 未処理の記録の上書きを防ぐ。
+            for (int j = RankingCount - 1; j > i; j--)
+            {
+                _ranks[j] = _ranks[j - 1];
+            }
+
+            _ranks[i] = _lastTime;
+            _newRankIndex = i;
+
+            break;
         }
 
-        // 保存
-        for (int i = 0; i < 5; i++)
-            PlayerPrefs.SetFloat($"Rank{i + 1}", ranks[i]);
+        for (int i = 0; i < RankingCount; i++)
+        {
+            PlayerPrefs.SetFloat(
+                $"{RankingKeyPrefix}{i + 1}",
+                _ranks[i]);
+        }
+
         PlayerPrefs.Save();
     }
 
-    /// <summary>
-    /// 結果表示の順序を制御するコルーチン
-    /// ① 生存時間 → ② ランキング → ③ 新記録演出 → ④ ボタン表示
-    /// </summary>
-    private IEnumerator ShowResultSequence()
-    {
-        // ① 少し待機
-        yield return new WaitForSeconds(showRankingDelay);
-
-        // ② ランキング表示
-        rankingText.gameObject.SetActive(true);
-        UpdateRankingDisplay();
-
-        // ③ 新記録なら点滅演出
-        if (newRankIndex != -1)
-            yield return StartCoroutine(HighlightNewRecord(newRankIndex));
-
-        // ④ ボタン表示
-        yield return new WaitForSeconds(showButtonsDelay);
-        retryButton.gameObject.SetActive(true);
-        backToTitleButton.gameObject.SetActive(true);
-    }
-
-    /// <summary>
-    /// ランキングテキスト更新
-    /// </summary>
     private void UpdateRankingDisplay()
     {
-        rankingText.text = "<size=100%><b>Ranking</b></size>\n\n";
-        for (int i = 0; i < 5; i++)
+        StringBuilder builder = new StringBuilder(256);
+
+        builder.Append(
+            "<size=100%><b>Ranking</b></size>\n\n");
+
+        for (int i = 0; i < RankingCount; i++)
         {
-            if (i == newRankIndex)
-                rankingText.text += $"<color=#FFD700><b>{i + 1}: {ranks[i]:F2}s NEW!</b></color>\n";
+            if (i == _newRankIndex)
+            {
+                builder.Append("<color=#FFD700><b>");
+                builder.Append($"{i + 1}: {_ranks[i]:F2}s NEW!");
+                builder.Append("</b></color>\n");
+            }
             else
-                rankingText.text += $"{i + 1}: {ranks[i]:F2}s\n";
+            {
+                builder.Append($"{i + 1}: {_ranks[i]:F2}s\n");
+            }
         }
+
+        // TMP_Textへの代入を1回にまとめる。
+        _rankingText.text = builder.ToString();
     }
 
     /// <summary>
-    /// 新記録ハイライトの点滅アニメーション
+    /// ランキング入りした場合のハイライト演出を実行する。
     /// </summary>
-    private IEnumerator HighlightNewRecord(int index)
+    private async UniTask HighlightNewRecordAsync(
+        CancellationToken cancellationToken)
     {
-        float elapsed = 0f;
-        while (elapsed < highlightDuration)
+        double startTime = Time.unscaledTimeAsDouble;
+        float duration = Mathf.Max(0f, _highlightDuration);
+
+        while (Time.unscaledTimeAsDouble - startTime < duration)
         {
-            float t = Mathf.PingPong(Time.time * 4f, 1f);
-            rankingText.alpha = Mathf.Lerp(0.5f, 1f, t);
-            elapsed += Time.deltaTime;
-            yield return null;
+            float elapsedTime =
+                (float)(Time.unscaledTimeAsDouble - startTime);
+
+            float progress = Mathf.PingPong(
+                elapsedTime * HighlightSpeed,
+                1f);
+
+            _rankingText.alpha = Mathf.Lerp(
+                HighlightMinAlpha,
+                1f,
+                progress);
+
+            await UniTask.NextFrame(
+                PlayerLoopTiming.LastPostLateUpdate,
+                cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
         }
-        rankingText.alpha = 1f;
+
+        _rankingText.alpha = 1f;
     }
 
     /// <summary>
-    /// デバッグ用：ランキングリセット
+    /// デバッグ用のランキング初期化
     /// </summary>
     [ContextMenu("Clear Ranking")]
     public void ClearRanking()
     {
-        for (int i = 0; i < 5; i++)
-            PlayerPrefs.DeleteKey($"Rank{i + 1}");
+        for (int i = 0; i < RankingCount; i++)
+        {
+            PlayerPrefs.DeleteKey(
+                $"{RankingKeyPrefix}{i + 1}");
+        }
+
         PlayerPrefs.Save();
-        Debug.Log("ランキングをリセットしました。");
+
+        Debug.Log("ランキングをリセットしました。", this);
     }
 
     /// <summary>
-    /// リトライボタン押下時の処理
-    /// 効果音再生後にMainSceneをロード
+    /// リトライ操作を受け付け、MainSceneへの遷移を開始する。
     /// </summary>
     public void Retry()
     {
+        if (!TryBeginTransition())
+        {
+            return;
+        }
+
         if (_diveTransition == null)
         {
             Debug.LogError(
                 "ResultManager: DiveSceneTransitionが未設定です。",
                 this);
 
+            RestoreInputAfterTransitionFailure();
             return;
         }
 
         if (!_diveTransition.TryPlayToMainScene(_bgm))
         {
+            RestoreInputAfterTransitionFailure();
             return;
         }
 
-        // 既存のボタン操作SEを維持する。
-        if (_startSound != null && _startSound.clip != null)
+        if (_startSound != null &&
+            _startSound.clip != null)
         {
             _startSound.Play();
         }
     }
 
     /// <summary>
-    /// タイトルに戻るボタン押下時の処理
+    /// タイトルへ戻る操作を受け付け、TitleSceneへ遷移する。
     /// </summary>
     public void BackToTitle()
     {
-        SceneManager.LoadScene("TitleScene");
+        if (!TryBeginTransition())
+        {
+            return;
+        }
+
+        try
+        {
+            SceneManager.LoadScene(TitleSceneName);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogException(exception, this);
+            RestoreInputAfterTransitionFailure();
+        }
+    }
+
+    private bool TryBeginTransition()
+    {
+        if (!isActiveAndEnabled ||
+            !_hasApplicationFocus ||
+            _state != PresentationState.Ready ||
+            DiveSceneTransition.IsTransitioning)
+        {
+            return false;
+        }
+
+        // 遷移処理より先に状態を変更し、多重実行を防ぐ。
+        _state = PresentationState.Transitioning;
+
+        SetInputLocked(true);
+
+        return true;
+    }
+
+    private void RestoreInputAfterTransitionFailure()
+    {
+        _state = PresentationState.WaitingForInputRelease;
+
+        SetInputLocked(true);
+        StartInputReleaseWait();
     }
 }
