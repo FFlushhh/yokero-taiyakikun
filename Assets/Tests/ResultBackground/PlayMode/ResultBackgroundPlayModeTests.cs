@@ -7,20 +7,29 @@
  * ResultSceneEntrance
  *
  * 【目的】
- * 実際のScene読み込み時に背景が正しく選択され、
- * 既存のリザルト機能が維持されることを保証する。
+ * 実際のResultScene読み込み時に背景が正しく選択され、
+ * 表示演出改善後も既存のリザルト機能が維持されることを
+ * 検証する。
  *
  * 【主なテスト内容】
  * - PlayerPrefsを利用した背景判定
  * - 60秒付近の境界値
- * - 生存時間の表示
- * - ランキング更新
- * - 共通UIとボタンの表示
- * - 連続したResultScene読み込み
  * - PlayerPrefs未保存時の動作
+ * - 生存時間の表示
+ * - ランキングの更新および保存
+ * - 表示演出中の背景状態の維持
+ * - 共通UIとボタンの表示
+ * - 入力ロック解除後のボタン操作可能状態
+ * - 連続したResultScene読み込み
+ * - 前回の結果および背景状態の持ち越し防止
  *
  * 【テスト方式】
- * Play Mode / Unity Test Framework
+ * Play Mode / NUnit / UnityTest
+ * Input SystemのInputTestFixtureによる仮想マウス操作
+ *
+ * ※実際のResultSceneを読み込んで検証する。
+ * ※テスト終了時にPlayerPrefs、入力状態および
+ *   Time.timeScaleを復元する。
  */
 
 using System;
@@ -30,6 +39,7 @@ using System.Reflection;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -52,6 +62,8 @@ public sealed class ResultBackgroundPlayModeTests
 
     private readonly HashSet<string> _missingKeys =
         new HashSet<string>();
+    private readonly InputTestFixture _inputFixture =
+        new InputTestFixture();
 
     private float _originalTimeScale;
     private Component _resultManager;
@@ -89,6 +101,20 @@ public sealed class ResultBackgroundPlayModeTests
         }
 
         PlayerPrefs.Save();
+
+        _inputFixture.Setup();
+
+        Mouse mouse = InputSystem.AddDevice<Mouse>();
+
+        Assert.That(
+            Mouse.current,
+            Is.SameAs(mouse),
+            "仮想マウスが現在の入力デバイスになっていません。");
+
+        Assert.That(
+            mouse.leftButton.isPressed,
+            Is.False,
+            "仮想マウスの左ボタンが押されています。");
     }
 
     [UnityTearDown]
@@ -133,6 +159,8 @@ public sealed class ResultBackgroundPlayModeTests
             PlayerPrefs.Save();
 
             Time.timeScale = _originalTimeScale;
+
+            _inputFixture.TearDown();
         }
     }
 
@@ -153,7 +181,7 @@ public sealed class ResultBackgroundPlayModeTests
         AssertBackgroundState(expectedGameClear);
 
         float actualSurvivalTime =
-            (float)GetField("lastTime");
+            (float)GetField("_lastTime");
 
         Assert.That(
             actualSurvivalTime,
@@ -162,6 +190,7 @@ public sealed class ResultBackgroundPlayModeTests
         yield return null;
 
         AssertBackgroundState(expectedGameClear);
+
         LogAssert.NoUnexpectedReceived();
     }
 
@@ -180,11 +209,11 @@ public sealed class ResultBackgroundPlayModeTests
         AssertBackgroundState(false);
 
         Assert.That(
-            (float)GetField("lastTime"),
+            (float)GetField("_lastTime"),
             Is.EqualTo(0f));
 
         TMP_Text survivalText =
-            (TMP_Text)GetField("survivalTimeText");
+            (TMP_Text)GetField("_survivalTimeText");
 
         Assert.That(
             survivalText.text,
@@ -341,38 +370,61 @@ public sealed class ResultBackgroundPlayModeTests
         AssertBackgroundState(expectedGameClear);
 
         TMP_Text survivalText =
-            (TMP_Text)GetField("survivalTimeText");
+            (TMP_Text)GetField("_survivalTimeText");
 
         TMP_Text rankingText =
-            (TMP_Text)GetField("rankingText");
+            (TMP_Text)GetField("_rankingText");
 
         Button retryButton =
-            (Button)GetField("retryButton");
+            (Button)GetField("_retryButton");
 
         Button titleButton =
-            (Button)GetField("backToTitleButton");
+            (Button)GetField("_backToTitleButton");
 
         Assert.That(survivalText, Is.Not.Null);
         Assert.That(rankingText, Is.Not.Null);
         Assert.That(retryButton, Is.Not.Null);
         Assert.That(titleButton, Is.Not.Null);
 
-        float deadline =
-            Time.realtimeSinceStartup + TimeoutSeconds;
+        double deadline =
+            Time.realtimeSinceStartupAsDouble +
+            TimeoutSeconds;
 
-        // フェード解除・ランキング演出・ボタン表示を待つ。
-        while (
-            !survivalText.gameObject.activeInHierarchy ||
-            !rankingText.gameObject.activeInHierarchy ||
-            !retryButton.gameObject.activeInHierarchy ||
-            !titleButton.gameObject.activeInHierarchy)
+        // 表示完了後、入力ロックが解除されるまで待機する。
+        while (!retryButton.IsInteractable() ||
+            !titleButton.IsInteractable())
         {
-            Assert.That(
-                Time.realtimeSinceStartup,
-                Is.LessThan(deadline),
-                "リザルトUIの表示がタイムアウトしました。");
+            if (Time.realtimeSinceStartupAsDouble >= deadline)
+            {
+                Mouse mouse = Mouse.current;
 
-            // 演出途中でも背景が変化しないことを確認する。
+                string mouseState = mouse == null
+                    ? "未接続"
+                    : $"IsPressed={mouse.leftButton.isPressed}";
+
+                double quietElapsed =
+                    Time.unscaledTimeAsDouble -
+                    (double)GetField("_lastInputTime");
+
+                Image inputBlocker =
+                    (Image)GetField("_inputBlocker");
+
+                Assert.Fail(
+                    "ボタンの入力ロックが解除されませんでした。\n" +
+                    $"State: {GetField("_state")}\n" +
+                    $"ManagerHasFocus: " +
+                    $"{GetField("_hasApplicationFocus")}\n" +
+                    $"ApplicationIsFocused: {Application.isFocused}\n" +
+                    $"Mouse: {mouseState}\n" +
+                    $"QuietElapsed: {quietElapsed:F3}s\n" +
+                    $"QuietDuration: " +
+                    $"{GetField("_inputQuietDuration")}s\n" +
+                    $"RetryInteractable: {retryButton.interactable}\n" +
+                    $"TitleInteractable: {titleButton.interactable}\n" +
+                    $"InputBlockerActive: " +
+                    $"{inputBlocker.gameObject.activeInHierarchy}");
+            }
+
             AssertBackgroundState(expectedGameClear);
 
             yield return null;
@@ -394,21 +446,32 @@ public sealed class ResultBackgroundPlayModeTests
         Assert.That(retryButton.enabled, Is.True);
         Assert.That(titleButton.enabled, Is.True);
 
-        Assert.That(
-            retryButton.IsInteractable(),
-            Is.True);
+        deadline =
+            Time.realtimeSinceStartupAsDouble +
+            TimeoutSeconds;
+
+        // 表示完了と入力受付開始は異なるため、
+        // ボタンの入力ロック解除を個別に待機する。
+        while (!retryButton.IsInteractable() ||
+            !titleButton.IsInteractable())
+        {
+            Assert.That(
+                Time.realtimeSinceStartupAsDouble,
+                Is.LessThan(deadline),
+                "ボタンの入力ロックが解除されませんでした。");
+
+            AssertBackgroundState(expectedGameClear);
+
+            yield return null;
+        }
 
         Assert.That(
-            titleButton.IsInteractable(),
-            Is.True);
-
-        Assert.That(
-            (bool)GetField("_presentationStarted"),
-            Is.True);
+            GetField("_state").ToString(),
+            Is.EqualTo("Ready"));
 
         AssertBackgroundState(expectedGameClear);
 
-        // 演出による遅延エラーも確認する。
+        // 表示完了後に遅れて発生する例外も確認する。
         yield return null;
 
         LogAssert.NoUnexpectedReceived();
@@ -478,6 +541,19 @@ public sealed class ResultBackgroundPlayModeTests
             Is.EqualTo(1));
 
         _resultManager = managers[0];
+
+        MethodInfo focusMethod = _resultManager
+            .GetType()
+            .GetMethod("OnApplicationFocus", FieldFlags);
+
+        Assert.That(
+            focusMethod,
+            Is.Not.Null,
+            "OnApplicationFocusが見つかりません。");
+
+        focusMethod.Invoke(
+            _resultManager,
+            new object[] { true });
 
         _gameOverRoot =
             (GameObject)GetField("_gameOverBackgroundRoot");

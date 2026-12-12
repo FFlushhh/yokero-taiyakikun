@@ -3,22 +3,36 @@
  *
  * 【テスト対象】
  * Assets/Scenes/ResultScene.unity
+ * ResultManager
+ * ResultSceneEntrance
+ * EventSystem / InputSystemUIInputModule
  *
  * 【目的】
- * 背景の切り替えに必要なScene設定を保証する。
+ * 背景切り替えおよびリザルト表示演出に必要なScene設定が
+ * 正しく構成されていることを検証する。
+ * Inspector参照の欠落や入力遮断用UIの設定不備による
+ * 実行時エラーおよび誤操作を防止する。
  *
  * 【主なテスト内容】
- * - ResultManagerの参照
- * - 背景の親子関係
- * - Transform設定
- * - SpriteRendererとSprite
- * - 初期表示状態
- * - 共通UIとの分離
- * - Missing Script
+ * - ResultManagerと背景オブジェクトの参照
+ * - ゲームクリア条件
+ * - 背景の親子関係およびTransform設定
+ * - SpriteRendererとSpriteの設定
+ * - 背景の初期表示状態
+ * - 背景と共通UIの分離
+ * - Missing Scriptの有無
  * - 旧背景の無効化
+ * - ResultSceneEntranceの参照設定
+ * - リザルト表示演出の待機時間
+ * - InputBlockerの設定および画面全体の入力遮断
+ * - InputSystemUIInputModuleの設定
+ * - ボタンのUnityEvent設定
  *
  * 【テスト方式】
  * Edit Mode / NUnit
+ *
+ * ※実際のResultSceneを読み込み、Inspectorの設定および
+ *   オブジェクト間の参照関係を検証する。
  */
 
 using System;
@@ -27,7 +41,10 @@ using System.Reflection;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public sealed class ResultSceneConfigurationTests
 {
@@ -331,10 +348,11 @@ public sealed class ResultSceneConfigurationTests
     // 共通UIとの分離
     // ----------------------------------------
 
-    [TestCase("survivalTimeText")]
-    [TestCase("rankingText")]
-    [TestCase("retryButton")]
-    [TestCase("backToTitleButton")]
+    [TestCase("_survivalTimeText")]
+    [TestCase("_rankingText")]
+    [TestCase("_retryButton")]
+    [TestCase("_backToTitleButton")]
+    [TestCase("_inputBlocker")]
     public void SharedUI_IsAssignedAndOutsideBackgrounds(
         string fieldName)
     {
@@ -402,6 +420,26 @@ public sealed class ResultSceneConfigurationTests
             Is.False);
     }
 
+    // ----------------------------------------
+    // リザルト表示演出
+    // ----------------------------------------
+
+    [TestCase("_showRankingDelay")]
+    [TestCase("_showButtonsDelay")]
+    [TestCase("_highlightDuration")]
+    public void PresentationDelay_IsFiniteAndNonNegative(
+        string fieldName)
+    {
+        float duration = (float)GetField(fieldName);
+
+        Assert.That(float.IsNaN(duration), Is.False);
+        Assert.That(float.IsInfinity(duration), Is.False);
+
+        Assert.That(
+            duration,
+            Is.GreaterThanOrEqualTo(0f),
+            $"{fieldName}に負の値が設定されています。");
+    }
     // ----------------------------------------
     // 補助メソッド
     // ----------------------------------------
