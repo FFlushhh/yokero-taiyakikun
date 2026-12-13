@@ -206,7 +206,8 @@ public sealed class ResultManager : MonoBehaviour
     private void InitializePresentationUI()
     {
         _survivalTimeText.text =
-            $"Survival Time: {_lastTime:F2}s";
+            "<size=100%><color=#FFE4A0>今回のきろく</color></size>\n\n" +
+            $"<size=160%>{_lastTime:F2}秒</size>";
 
         _rankingText.alpha = 1f;
 
@@ -518,19 +519,21 @@ public sealed class ResultManager : MonoBehaviour
         StringBuilder builder = new StringBuilder(256);
 
         builder.Append(
-            "<size=100%><b>Ranking</b></size>\n\n");
+            "<align=center><size=100%><color=#FFE4A0>ランキング</color></size>\n\n");
 
         for (int i = 0; i < RankingCount; i++)
         {
             if (i == _newRankIndex)
             {
-                builder.Append("<color=#FFD700><b>");
-                builder.Append($"{i + 1}: {_ranks[i]:F2}s NEW!");
-                builder.Append("</b></color>\n");
+                builder.Append("<color=#FFD700>");
+                builder.Append(
+                    $"<mspace=0.8em>{i + 1}: {_ranks[i],6:F2}</mspace>秒 ランクイン！");
+                builder.Append("</color>\n");
             }
             else
             {
-                builder.Append($"{i + 1}: {_ranks[i]:F2}s\n");
+                builder.Append(
+                $"<mspace=0.8em>{i + 1}: {_ranks[i],6:F2}</mspace>秒\n");
             }
         }
 
