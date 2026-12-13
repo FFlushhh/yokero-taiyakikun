@@ -24,6 +24,8 @@
  * - 背景レイヤーの描画順序
  * - BackgroundDimmingの参照および設定
  * - 暗転対象となる9枚のMeshRenderer
+ * - タイム表示の参照・日本語ラベル・固定配置
+ * - 秒数の桁数変化に対する表示幅
  * - Missing Scriptの有無
  *
  * 【テスト方式】
@@ -33,6 +35,7 @@
 using System;
 using System.Linq;
 using NUnit.Framework;
+using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -540,6 +543,98 @@ public sealed class MainBackgroundSceneConfigurationTests
                     $"{item.name}にMissing Scriptがあります。");
             }
         }
+    }
+
+    [Test]
+    public void Timer_HasSeparateLabelValueAndUnit()
+    {
+        TMP_Text label = FindTimerText("SurvivalTimeLabel");
+        TMP_Text value = FindTimerText("ServivalTimeText");
+        TMP_Text unit = FindTimerText("SurvivalTimeUnit");
+
+        Assert.That(label.text, Is.EqualTo("タイム"));
+        Assert.That(unit.text, Is.EqualTo("秒"));
+        Assert.That(value.transform.parent, Is.SameAs(label.transform.parent));
+        Assert.That(unit.transform.parent, Is.SameAs(value.transform.parent));
+
+        Type managerType = Type.GetType("GameManager, Assembly-CSharp");
+        Assert.That(managerType, Is.Not.Null);
+
+        Component[] managers = FindComponents<Component>()
+            .Where(component => component != null &&
+                component.GetType() == managerType)
+            .ToArray();
+
+        Assert.That(managers.Length, Is.EqualTo(1));
+
+        SerializedObject manager = new SerializedObject(managers[0]);
+        Assert.That(
+            manager.FindProperty("survivalTimeText").objectReferenceValue,
+            Is.SameAs(value));
+    }
+
+    [Test]
+    public void Timer_LabelAndValueShareLeftEdge()
+    {
+        TMP_Text label = FindTimerText("SurvivalTimeLabel");
+        TMP_Text value = FindTimerText("ServivalTimeText");
+        RectTransform labelRect = label.rectTransform;
+        RectTransform valueRect = value.rectTransform;
+
+        Assert.That(label.horizontalAlignment,
+            Is.EqualTo(HorizontalAlignmentOptions.Left));
+        Assert.That(value.horizontalAlignment,
+            Is.EqualTo(HorizontalAlignmentOptions.Left));
+        Assert.That(labelRect.anchorMin, Is.EqualTo(valueRect.anchorMin));
+        Assert.That(labelRect.anchorMax, Is.EqualTo(valueRect.anchorMax));
+        Assert.That(labelRect.pivot, Is.EqualTo(valueRect.pivot));
+        Assert.That(labelRect.anchoredPosition.x,
+            Is.EqualTo(valueRect.anchoredPosition.x).Within(Tolerance));
+        Assert.That(label.margin.x,
+            Is.EqualTo(value.margin.x).Within(Tolerance));
+    }
+
+    [TestCase("0.00")]
+    [TestCase("9.99")]
+    [TestCase("10.00")]
+    [TestCase("59.99")]
+    [TestCase("60.00")]
+    [TestCase("179.99")]
+    [TestCase("180.00")]
+    public void Timer_ValueFitsBeforeFixedUnit(string time)
+    {
+        TMP_Text value = FindTimerText("ServivalTimeText");
+        TMP_Text unit = FindTimerText("SurvivalTimeUnit");
+        RectTransform valueRect = value.rectTransform;
+        RectTransform unitRect = unit.rectTransform;
+
+        Assert.That(unitRect.anchorMin, Is.EqualTo(valueRect.anchorMin));
+        Assert.That(unitRect.anchorMax, Is.EqualTo(valueRect.anchorMax));
+        Assert.That(unitRect.pivot, Is.EqualTo(valueRect.pivot));
+        Assert.That(unitRect.anchoredPosition.y,
+            Is.EqualTo(valueRect.anchoredPosition.y).Within(Tolerance));
+
+        float availableWidth = unitRect.anchoredPosition.x -
+            valueRect.anchoredPosition.x;
+
+        float preferredWidth = value.GetPreferredValues(
+            $"<mspace=0.72em>{time}</mspace>").x;
+
+        Assert.That(preferredWidth,
+            Is.LessThanOrEqualTo(availableWidth + Tolerance),
+            $"{time}の数値が単位表示の領域に侵入します。");
+    }
+
+    private TMP_Text FindTimerText(string objectName)
+    {
+        TMP_Text[] matches = FindComponents<TMP_Text>()
+            .Where(item => item.name == objectName)
+            .ToArray();
+
+        Assert.That(matches.Length, Is.EqualTo(1),
+            $"{objectName}が存在しないか重複しています。");
+
+        return matches[0];
     }
 
     private T[] FindComponents<T>() where T : Component
