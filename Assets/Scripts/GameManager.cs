@@ -148,7 +148,8 @@ public class GameManager : MonoBehaviour
         {
             float elapsed = Time.time - _startTime;
             if (survivalTimeText != null)
-                survivalTimeText.text = $"Time: {elapsed:F2}s";
+            survivalTimeText.text =
+                $"<color=#FFE4A0>タイム</color>\n<mspace=0.8em>{elapsed,6:F2}</mspace>秒";
 
             if (elapsed >= forcedEndTime)
                 EndGameForced();
@@ -157,7 +158,8 @@ public class GameManager : MonoBehaviour
         {
             // ゲーム開始前は時間表示を0.00にしておく（任意）
             if (survivalTimeText != null && !_gameStarted)
-                survivalTimeText.text = $"Time: {0:F2}s";
+                survivalTimeText.text =
+                    $"<color=#FFE4A0>タイム</color>\n<mspace=0.8em>{0f,6:F2}</mspace>秒";
         }
     }
 
@@ -251,12 +253,12 @@ public class GameManager : MonoBehaviour
         //     yield return new WaitForSeconds(0.2f);
         // }
 
-        // --- 4) READY -> START 表示 --- (フェードイン・アウト)
+        // --- 4) よ〜い -> スタート！ 表示 --- (フェードイン・アウト)
         if (readyText != null)
         {
             readyText.gameObject.SetActive(true);
 
-            // READY フェード点滅（ReadyDuration の間に2回フェードイン・アウト）
+            // 準備メッセージのフェードイン・アウト
             int blinkCount = 2;
             float singleCycle = readyDuration / blinkCount; // 1周期の長さ
             float halfCycle = singleCycle / 2f;             // IN/OUT 各半分
@@ -264,7 +266,7 @@ public class GameManager : MonoBehaviour
             for (int i = 0; i < blinkCount; i++)
             {
                 // フェードイン
-                readyText.text = "READY ";
+                readyText.text = "よ〜い";
                 float t = 0f;
                 while (t < halfCycle)
                 {
@@ -285,8 +287,8 @@ public class GameManager : MonoBehaviour
                 }
             }
 
-            // START を点滅せずに点灯
-            readyText.text = "START";
+            // 開始メッセージを点滅させずに表示
+            readyText.text = "スタート！";
             SetTextAlpha(readyText, 1f);
             yield return new WaitForSeconds(startFlashDuration);
 
