@@ -24,6 +24,9 @@
  * - 背景レイヤーの描画順序
  * - BackgroundDimmingの参照および設定
  * - 暗転対象となる9枚のMeshRenderer
+ * - タイム表示の参照・日本語ラベル・固定配置
+ * - 秒数の桁数変化に対する表示幅
+ * - 日本語の開始メッセージの表示範囲
  * - Missing Scriptの有無
  *
  * 【テスト方式】
@@ -33,10 +36,12 @@
 using System;
 using System.Linq;
 using NUnit.Framework;
+using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public sealed class MainBackgroundSceneConfigurationTests
 {
@@ -540,6 +545,148 @@ public sealed class MainBackgroundSceneConfigurationTests
                     $"{item.name}にMissing Scriptがあります。");
             }
         }
+    }
+
+    [Test]
+    public void Timer_HasSeparateLabelValueAndUnit()
+    {
+        TMP_Text label = FindUniqueText("SurvivalTimeLabel");
+        TMP_Text value = FindUniqueText("ServivalTimeText");
+        TMP_Text unit = FindUniqueText("SurvivalTimeUnit");
+
+        Assert.That(label.text, Is.EqualTo("タイム"));
+        Assert.That(unit.text, Is.EqualTo("秒"));
+        Assert.That(value.transform.parent, Is.SameAs(label.transform.parent));
+        Assert.That(unit.transform.parent, Is.SameAs(value.transform.parent));
+
+        Type managerType = Type.GetType("GameManager, Assembly-CSharp");
+        Assert.That(managerType, Is.Not.Null);
+
+        Component[] managers = FindComponents<Component>()
+            .Where(component => component != null &&
+                component.GetType() == managerType)
+            .ToArray();
+
+        Assert.That(managers.Length, Is.EqualTo(1));
+
+        SerializedObject manager = new SerializedObject(managers[0]);
+        Assert.That(
+            manager.FindProperty("survivalTimeText").objectReferenceValue,
+            Is.SameAs(value));
+    }
+
+    [Test]
+    public void Timer_LabelAndValueShareLeftEdge()
+    {
+        TMP_Text label = FindUniqueText("SurvivalTimeLabel");
+        TMP_Text value = FindUniqueText("ServivalTimeText");
+        RectTransform labelRect = label.rectTransform;
+        RectTransform valueRect = value.rectTransform;
+
+        Assert.That(label.horizontalAlignment,
+            Is.EqualTo(HorizontalAlignmentOptions.Left));
+        Assert.That(value.horizontalAlignment,
+            Is.EqualTo(HorizontalAlignmentOptions.Left));
+        Assert.That(labelRect.anchorMin, Is.EqualTo(valueRect.anchorMin));
+        Assert.That(labelRect.anchorMax, Is.EqualTo(valueRect.anchorMax));
+        Assert.That(labelRect.pivot, Is.EqualTo(valueRect.pivot));
+        Assert.That(labelRect.anchoredPosition.x,
+            Is.EqualTo(valueRect.anchoredPosition.x).Within(Tolerance));
+        Assert.That(label.margin.x,
+            Is.EqualTo(value.margin.x).Within(Tolerance));
+    }
+
+    [TestCase("0.00")]
+    [TestCase("9.99")]
+    [TestCase("10.00")]
+    [TestCase("59.99")]
+    [TestCase("60.00")]
+    [TestCase("179.99")]
+    [TestCase("180.00")]
+    public void Timer_ValueFitsBeforeFixedUnit(string time)
+    {
+        TMP_Text value = FindUniqueText("ServivalTimeText");
+        TMP_Text unit = FindUniqueText("SurvivalTimeUnit");
+        RectTransform valueRect = value.rectTransform;
+        RectTransform unitRect = unit.rectTransform;
+
+        Assert.That(unitRect.anchorMin, Is.EqualTo(valueRect.anchorMin));
+        Assert.That(unitRect.anchorMax, Is.EqualTo(valueRect.anchorMax));
+        Assert.That(unitRect.pivot, Is.EqualTo(valueRect.pivot));
+        Assert.That(unitRect.anchoredPosition.y,
+            Is.EqualTo(valueRect.anchoredPosition.y).Within(Tolerance));
+
+        float availableWidth = unitRect.anchoredPosition.x -
+            valueRect.anchoredPosition.x;
+
+        float preferredWidth = value.GetPreferredValues(
+            $"<mspace=0.72em>{time}</mspace>").x;
+
+        Assert.That(preferredWidth,
+            Is.LessThanOrEqualTo(availableWidth + Tolerance),
+            $"{time}の数値が単位表示の領域に侵入します。");
+    }
+
+    [TestCase("よ〜い")]
+    [TestCase("スタート！")]
+    public void StartCue_FitsWithinCanvasAtReferenceResolution(
+        string message)
+    {
+        TMP_Text text = FindUniqueText("ReadyText");
+        RectTransform rect = text.rectTransform;
+        Canvas canvas = text.GetComponentInParent<Canvas>(true);
+
+        Assert.That(canvas, Is.Not.Null);
+        Assert.That(rect.parent, Is.SameAs(canvas.transform));
+
+        CanvasScaler scaler = canvas.GetComponent<CanvasScaler>();
+        Assert.That(scaler, Is.Not.Null);
+        Assert.That(scaler.uiScaleMode,
+            Is.EqualTo(CanvasScaler.ScaleMode.ScaleWithScreenSize));
+
+        Assert.That(rect.anchorMin, Is.EqualTo(Vector2.one * 0.5f));
+        Assert.That(rect.anchorMax, Is.EqualTo(rect.anchorMin));
+        Assert.That(rect.pivot, Is.EqualTo(Vector2.one * 0.5f));
+        Assert.That(rect.localRotation, Is.EqualTo(Quaternion.identity));
+        Assert.That(text.margin, Is.EqualTo(Vector4.zero));
+        Assert.That(text.enableAutoSizing, Is.False);
+
+        // 折り返しなしで必要となる文字列の寸法
+        Vector2 preferredSize = text.GetPreferredValues(
+            message, float.PositiveInfinity, float.PositiveInfinity);
+
+        Assert.That(preferredSize.x,
+            Is.LessThanOrEqualTo(rect.sizeDelta.x + Tolerance),
+            $"「{message}」の表示幅が不足しています。");
+        Assert.That(preferredSize.y,
+            Is.LessThanOrEqualTo(rect.sizeDelta.y + Tolerance),
+            $"「{message}」の表示高さが不足しています。");
+
+        // 基準解像度における拡大後の表示領域
+        Vector2 halfSize = new Vector2(
+            rect.sizeDelta.x * Mathf.Abs(rect.localScale.x),
+            rect.sizeDelta.y * Mathf.Abs(rect.localScale.y)) * 0.5f;
+
+        Vector2 canvasHalfSize = scaler.referenceResolution * 0.5f;
+
+        Assert.That(Mathf.Abs(rect.anchoredPosition.x) + halfSize.x,
+            Is.LessThanOrEqualTo(canvasHalfSize.x + Tolerance),
+            $"「{message}」の表示領域が画面の左右からはみ出します。");
+        Assert.That(Mathf.Abs(rect.anchoredPosition.y) + halfSize.y,
+            Is.LessThanOrEqualTo(canvasHalfSize.y + Tolerance),
+            $"「{message}」の表示領域が画面の上下からはみ出します。");
+    }
+
+    private TMP_Text FindUniqueText(string objectName)
+    {
+        TMP_Text[] matches = FindComponents<TMP_Text>()
+            .Where(item => item.name == objectName)
+            .ToArray();
+
+        Assert.That(matches.Length, Is.EqualTo(1),
+            $"{objectName}が存在しないか重複しています。");
+
+        return matches[0];
     }
 
     private T[] FindComponents<T>() where T : Component

@@ -19,6 +19,8 @@
  * - ランキング1～5位でのスキップ禁止
  * - ランキングとゲームクリア判定の独立性
  * - ランキングの境界値および同点時の動作
+ * - 日本語見出しと数値の同時表示
+ * - ランキングの桁揃え・改行・見出しの中央位置
  * - 空のランキングに対する処理
  * - 新記録ハイライト終了時の透明度の復元
  * - 長押しおよび連続クリック中の入力ロック
@@ -235,11 +237,16 @@ public sealed class ResultPresentationPlayModeTests
 
         Assert.That(
             _survivalTimeText.text,
-            Is.EqualTo($"Survival Time: {30f:F2}s"));
+            Is.EqualTo($"{30f:F2}秒"));
 
         Assert.That(
             _rankingText.gameObject.activeInHierarchy,
             Is.False);
+
+        Assert.That(GetPresentationLabel(_survivalTimeText, "SurvivalTimeLabel")
+            .gameObject.activeInHierarchy, Is.True);
+        Assert.That(GetPresentationLabel(_rankingText, "RankingLabel")
+            .gameObject.activeInHierarchy, Is.False);
 
         AssertButtonsHidden();
         AssertInputLocked();
@@ -252,9 +259,9 @@ public sealed class ResultPresentationPlayModeTests
             _survivalTimeText.gameObject.activeInHierarchy,
             Is.True);
 
-        Assert.That(
-            _rankingText.text,
-            Does.Contain("Ranking"));
+        TMP_Text rankingLabel = GetPresentationLabel(_rankingText, "RankingLabel");
+        Assert.That(rankingLabel.text, Is.EqualTo("ランキング"));
+        Assert.That(rankingLabel.gameObject.activeInHierarchy, Is.True);
 
         AssertButtonsHidden();
         AssertInputLocked();
@@ -436,11 +443,12 @@ public sealed class ResultPresentationPlayModeTests
             () => _rankingText.gameObject.activeInHierarchy,
             "ランキングが表示されませんでした。");
 
+        // 表示直後は文字メッシュが未生成の場合があるため、先に更新する。
+        AssertRankingLayout(expectedIndex);
+
         Assert.That(
-            _rankingText.text,
-            Does.Contain(
-                $"{expectedIndex + 1}: " +
-                $"{survivalTime:F2}s NEW!"));
+            _rankingText.GetParsedText(),
+            Does.Contain($"{survivalTime:F2}秒 ランクイン！"));
 
         yield return Click(GetCanvasCenter());
 
@@ -1275,6 +1283,136 @@ public sealed class ResultPresentationPlayModeTests
         AssertInputUnlocked();
 
         LogAssert.NoUnexpectedReceived();
+    }
+
+    // ----------------------------------------
+    // 日本語UIの描画配置
+    // ----------------------------------------
+
+    [UnityTest]
+    public IEnumerator MixedDigitRanking_AlignsColumnsAndHeading()
+    {
+        yield return LoadResultScene(
+            0f, new[] { 180f, 99.99f, 10f, 9.99f, 0f });
+
+        yield return Click(GetCanvasCenter());
+        yield return WaitForReady();
+
+        AssertRankingLayout(NoRankIndex);
+        Assert.That(_survivalTimeText.text, Is.EqualTo("0.00秒"));
+    }
+
+    private static TMP_Text GetPresentationLabel(
+        TMP_Text value, string labelName)
+    {
+        Transform labelTransform = value.transform.parent.Find(labelName);
+        Assert.That(labelTransform, Is.Not.Null);
+
+        TMP_Text label = labelTransform.GetComponent<TMP_Text>();
+        Assert.That(label, Is.Not.Null);
+
+        return label;
+    }
+
+    private void AssertRankingLayout(int highlightedIndex)
+    {
+        TMP_Text label = GetPresentationLabel(_rankingText, "RankingLabel");
+
+        Canvas.ForceUpdateCanvases();
+        _rankingText.ForceMeshUpdate();
+        label.ForceMeshUpdate();
+
+        TMP_TextInfo info = _rankingText.textInfo;
+        Assert.That(info.lineCount, Is.EqualTo(RankingCount),
+            "ランキングが途中で改行されています。");
+
+        float referenceColon = 0f;
+        float referenceDecimal = 0f;
+        float referenceUnit = 0f;
+        const float columnTolerance = 0.5f;
+        int highlightedRows = 0;
+
+        for (int row = 0; row < RankingCount; row++)
+        {
+            TMP_LineInfo line = info.lineInfo[row];
+            TMP_CharacterInfo first = info.characterInfo[line.firstCharacterIndex];
+            Assert.That(first.character, Is.EqualTo((char)('1' + row)));
+
+            int colonIndex = -1;
+            int decimalIndex = -1;
+            int unitIndex = -1;
+
+            for (int j = line.firstCharacterIndex;
+                 j <= line.lastCharacterIndex; j++)
+            {
+                switch (info.characterInfo[j].character)
+                {
+                    case ':': colonIndex = j; break;
+                    case '.': decimalIndex = j; break;
+                    case '秒': unitIndex = j; break;
+                }
+            }
+
+            Assert.That(colonIndex, Is.GreaterThanOrEqualTo(0));
+            Assert.That(decimalIndex, Is.GreaterThan(colonIndex));
+            Assert.That(unitIndex, Is.GreaterThan(decimalIndex));
+
+            TMP_CharacterInfo colon = info.characterInfo[colonIndex];
+            TMP_CharacterInfo point = info.characterInfo[decimalIndex];
+            TMP_CharacterInfo unit = info.characterInfo[unitIndex];
+
+            if (row == 0)
+            {
+                referenceColon = colon.origin;
+                referenceDecimal = point.origin;
+                referenceUnit = unit.origin;
+
+                // 見出しの中心は順位から秒までの領域を基準とする。
+                float scoreCenter = (first.origin + unit.xAdvance) * 0.5f;
+                Transform parent = _rankingText.transform.parent;
+                float expectedCenter = parent.InverseTransformPoint(
+                    _rankingText.transform.TransformPoint(
+                        new Vector3(scoreCenter, 0f, 0f))).x;
+                float actualCenter = parent.InverseTransformPoint(
+                    label.transform.TransformPoint(label.textBounds.center)).x;
+
+                Assert.That(actualCenter,
+                    Is.EqualTo(expectedCenter).Within(20f),
+                    "ランキング見出しが順位と記録の中央からずれています。");
+            }
+
+            Assert.That(colon.origin,
+                Is.EqualTo(referenceColon).Within(columnTolerance));
+            Assert.That(point.origin,
+                Is.EqualTo(referenceDecimal).Within(columnTolerance));
+            Assert.That(unit.origin,
+                Is.EqualTo(referenceUnit).Within(columnTolerance));
+
+            bool hasBadge = unitIndex < line.lastVisibleCharacterIndex;
+            Assert.That(hasBadge, Is.EqualTo(row == highlightedIndex));
+
+            if (hasBadge)
+            {
+                highlightedRows++;
+                Assert.That(first.color.r, Is.EqualTo(255));
+                Assert.That(first.color.g, Is.EqualTo(215));
+                Assert.That(first.color.b, Is.EqualTo(0));
+            }
+            else
+            {
+                Assert.That(first.color.r, Is.EqualTo(255));
+                Assert.That(first.color.g, Is.EqualTo(255));
+                Assert.That(first.color.b, Is.EqualTo(255));
+            }
+
+            Assert.That(
+                info.characterInfo[line.lastVisibleCharacterIndex].topRight.x,
+                Is.LessThanOrEqualTo(_rankingText.rectTransform.rect.xMax + 1f),
+                "ランキングが表示領域の右端を超えています。");
+        }
+
+        Assert.That(highlightedRows,
+            Is.EqualTo(highlightedIndex == NoRankIndex ? 0 : 1));
     }
 
     // ----------------------------------------

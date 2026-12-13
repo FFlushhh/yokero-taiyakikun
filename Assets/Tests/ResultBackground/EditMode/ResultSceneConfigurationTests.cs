@@ -26,6 +26,8 @@
  * - リザルト表示演出の待機時間
  * - InputBlockerの設定および画面全体の入力遮断
  * - InputSystemUIInputModuleの設定
+ * - 日本語見出しと表示パネルの参照・配置
+ * - ランキング見出しの中央揃え
  * - ボタンのUnityEvent設定
  *
  * 【テスト方式】
@@ -39,6 +41,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using TMPro;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -440,6 +443,88 @@ public sealed class ResultSceneConfigurationTests
             Is.GreaterThanOrEqualTo(0f),
             $"{fieldName}に負の値が設定されています。");
     }
+    [TestCase("_survivalTimePanel", "_survivalTimeText",
+        "SurvivalTimeLabel", "今回のきろく")]
+    [TestCase("_rankingPanel", "_rankingText",
+        "RankingLabel", "ランキング")]
+    public void PresentationPanel_ContainsLabelAndValue(
+        string panelField, string textField, string labelName,
+        string expectedLabel)
+    {
+        GameObject panel = GetField(panelField) as GameObject;
+        TMP_Text value = GetField(textField) as TMP_Text;
+
+        Assert.That(panel, Is.Not.Null);
+        Assert.That(value, Is.Not.Null);
+        Assert.That(value.transform.parent, Is.SameAs(panel.transform));
+        Assert.That(IsInsideBackground(panel.transform), Is.False);
+
+        Transform labelTransform = panel.transform.Find(labelName);
+        Assert.That(labelTransform, Is.Not.Null);
+
+        TMP_Text label = labelTransform.GetComponent<TMP_Text>();
+        Assert.That(label, Is.Not.Null);
+        Assert.That(label.text, Is.EqualTo(expectedLabel));
+        Assert.That(label.gameObject.activeSelf, Is.True);
+        Assert.That(value.gameObject.activeSelf, Is.True);
+        Assert.That(label.raycastTarget, Is.False);
+        Assert.That(value.raycastTarget, Is.False);
+        Assert.That(label.font, Is.Not.Null);
+        Assert.That(value.font, Is.SameAs(label.font));
+    }
+
+    [Test]
+    public void RankingLabel_IsCenteredInScoreColumn()
+    {
+        TMP_Text ranking = GetField("_rankingText") as TMP_Text;
+        Assert.That(ranking, Is.Not.Null);
+
+        TMP_Text label = FindUniqueObject("RankingLabel")
+            .GetComponent<TMP_Text>();
+        Assert.That(label, Is.Not.Null);
+
+        RectTransform labelRect = label.rectTransform;
+        RectTransform rankingRect = ranking.rectTransform;
+
+        Assert.That(label.horizontalAlignment,
+            Is.EqualTo(HorizontalAlignmentOptions.Center));
+        Assert.That(ranking.horizontalAlignment,
+            Is.EqualTo(HorizontalAlignmentOptions.Left));
+        Assert.That(labelRect.anchorMin, Is.EqualTo(rankingRect.anchorMin));
+        Assert.That(labelRect.anchorMax, Is.EqualTo(rankingRect.anchorMax));
+        Assert.That(labelRect.pivot, Is.EqualTo(rankingRect.pivot));
+        Assert.That(labelRect.anchoredPosition.x,
+            Is.EqualTo(rankingRect.anchoredPosition.x).Within(0.001f));
+
+        // ランクイン表記用の領域を見出しの中央揃えに含めない。
+        Assert.That(labelRect.rect.width,
+            Is.LessThan(rankingRect.rect.width));
+        Assert.That(labelRect.rect.width, Is.EqualTo(376f).Within(0.01f));
+    }
+
+    [Test]
+    public void ResultHeadings_HaveMatchingHeightAndStyle()
+    {
+        TMP_Text record = FindUniqueObject("SurvivalTimeLabel")
+            .GetComponent<TMP_Text>();
+        TMP_Text ranking = FindUniqueObject("RankingLabel")
+            .GetComponent<TMP_Text>();
+
+        Assert.That(record, Is.Not.Null);
+        Assert.That(ranking, Is.Not.Null);
+        Assert.That(record.fontSize, Is.EqualTo(ranking.fontSize));
+        Assert.That(record.color, Is.EqualTo(ranking.color));
+        Assert.That(record.verticalAlignment,
+            Is.EqualTo(ranking.verticalAlignment));
+
+        RectTransform canvas = record.GetComponentInParent<Canvas>()
+            .GetComponent<RectTransform>();
+        Assert.That(
+            canvas.InverseTransformPoint(record.rectTransform.position).y,
+            Is.EqualTo(canvas.InverseTransformPoint(
+                ranking.rectTransform.position).y).Within(0.01f));
+    }
+
     // ----------------------------------------
     // 補助メソッド
     // ----------------------------------------
