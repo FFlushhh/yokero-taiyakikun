@@ -38,6 +38,9 @@ public sealed class ResultManager : MonoBehaviour
     }
 
     [Header("UI References")]
+    [SerializeField] private GameObject _survivalTimePanel;
+    [SerializeField] private GameObject _rankingPanel;
+
     [FormerlySerializedAs("survivalTimeText")]
     [SerializeField] private TMP_Text _survivalTimeText;
 
@@ -171,7 +174,7 @@ public sealed class ResultManager : MonoBehaviour
         _isSkipRequested = false;
         _presentationStartFrame = Time.frameCount;
 
-        _survivalTimeText.gameObject.SetActive(true);
+        _survivalTimePanel.SetActive(true);
 
         if (_bgm != null)
         {
@@ -187,7 +190,9 @@ public sealed class ResultManager : MonoBehaviour
 
     private bool ValidatePresentationReferences()
     {
-        if (_survivalTimeText != null &&
+        if (_survivalTimePanel != null &&
+            _rankingPanel != null &&
+            _survivalTimeText != null &&
             _rankingText != null &&
             _retryButton != null &&
             _backToTitleButton != null &&
@@ -206,13 +211,12 @@ public sealed class ResultManager : MonoBehaviour
     private void InitializePresentationUI()
     {
         _survivalTimeText.text =
-            "<size=100%><color=#FFE4A0>今回のきろく</color></size>\n\n" +
-            $"<size=160%>{_lastTime:F2}秒</size>";
+            $"{_lastTime:F2}秒";
 
         _rankingText.alpha = 1f;
 
-        _survivalTimeText.gameObject.SetActive(false);
-        _rankingText.gameObject.SetActive(false);
+        _survivalTimePanel.SetActive(false);
+        _rankingPanel.SetActive(false);
         _retryButton.gameObject.SetActive(false);
         _backToTitleButton.gameObject.SetActive(false);
 
@@ -262,7 +266,7 @@ public sealed class ResultManager : MonoBehaviour
             cancellationToken.ThrowIfCancellationRequested();
 
             UpdateRankingDisplay();
-            _rankingText.gameObject.SetActive(true);
+            _rankingPanel.SetActive(true);
 
             if (!CanSkip)
             {
@@ -518,22 +522,27 @@ public sealed class ResultManager : MonoBehaviour
     {
         StringBuilder builder = new StringBuilder(256);
 
-        builder.Append(
-            "<align=center><size=100%><color=#FFE4A0>ランキング</color></size>\n\n");
-
         for (int i = 0; i < RankingCount; i++)
         {
-            if (i == _newRankIndex)
+            bool isNewRank = i == _newRankIndex;
+
+            if (isNewRank)
             {
                 builder.Append("<color=#FFD700>");
-                builder.Append(
-                    $"<mspace=0.8em>{i + 1}: {_ranks[i],6:F2}</mspace>秒 ランクイン！");
-                builder.Append("</color>\n");
             }
-            else
+
+            builder.Append(
+                $"<mspace=0.72em>{i + 1}</mspace>: " +
+                $"<mspace=0.72em>{_ranks[i],6:F2}</mspace>秒");
+
+            if (isNewRank)
             {
-                builder.Append(
-                $"<mspace=0.8em>{i + 1}: {_ranks[i],6:F2}</mspace>秒\n");
+                builder.Append(" <size=50%>ランクイン！</size></color>");
+            }
+
+            if (i < RankingCount - 1)
+            {
+                builder.Append('\n');
             }
         }
 

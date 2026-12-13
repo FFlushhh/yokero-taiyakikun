@@ -235,7 +235,7 @@ public sealed class ResultPresentationPlayModeTests
 
         Assert.That(
             _survivalTimeText.text,
-            Is.EqualTo($"Survival Time: {30f:F2}s"));
+            Is.EqualTo($"{30f:F2}秒"));
 
         Assert.That(
             _rankingText.gameObject.activeInHierarchy,
@@ -253,8 +253,8 @@ public sealed class ResultPresentationPlayModeTests
             Is.True);
 
         Assert.That(
-            _rankingText.text,
-            Does.Contain("Ranking"));
+            _rankingText.transform.parent.Find("RankingLabel").GetComponent<TMP_Text>().text,
+            Is.EqualTo("ランキング"));
 
         AssertButtonsHidden();
         AssertInputLocked();
@@ -437,10 +437,8 @@ public sealed class ResultPresentationPlayModeTests
             "ランキングが表示されませんでした。");
 
         Assert.That(
-            _rankingText.text,
-            Does.Contain(
-                $"{expectedIndex + 1}: " +
-                $"{survivalTime:F2}s NEW!"));
+            _rankingText.GetParsedText(),
+            Does.Contain($"{survivalTime:F2}秒 ランクイン！"));
 
         yield return Click(GetCanvasCenter());
 

@@ -217,7 +217,7 @@ public sealed class ResultBackgroundPlayModeTests
 
         Assert.That(
             survivalText.text,
-            Is.EqualTo($"Survival Time: {0f:F2}s"));
+            Is.EqualTo($"{0f:F2}秒"));
     }
 
     // ----------------------------------------
@@ -433,15 +433,15 @@ public sealed class ResultBackgroundPlayModeTests
         Assert.That(
             survivalText.text,
             Is.EqualTo(
-                $"Survival Time: {survivalTime:F2}s"));
+                $"{survivalTime:F2}秒"));
 
         Assert.That(
-            rankingText.text,
-            Does.Contain("Ranking"));
+            rankingText.transform.parent.Find("RankingLabel").GetComponent<TMP_Text>().text,
+            Is.EqualTo("ランキング"));
 
         Assert.That(
-            rankingText.text,
-            Does.Contain($"{survivalTime:F2}s"));
+            rankingText.GetParsedText(),
+            Does.Contain($"{survivalTime:F2}秒"));
 
         Assert.That(retryButton.enabled, Is.True);
         Assert.That(titleButton.enabled, Is.True);

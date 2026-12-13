@@ -149,7 +149,7 @@ public class GameManager : MonoBehaviour
             float elapsed = Time.time - _startTime;
             if (survivalTimeText != null)
             survivalTimeText.text =
-                $"<color=#FFE4A0>タイム</color>\n<mspace=0.8em>{elapsed,6:F2}</mspace>秒";
+                $"<mspace=0.72em>{elapsed:F2}</mspace>";
 
             if (elapsed >= forcedEndTime)
                 EndGameForced();
@@ -159,7 +159,7 @@ public class GameManager : MonoBehaviour
             // ゲーム開始前は時間表示を0.00にしておく（任意）
             if (survivalTimeText != null && !_gameStarted)
                 survivalTimeText.text =
-                    $"<color=#FFE4A0>タイム</color>\n<mspace=0.8em>{0f,6:F2}</mspace>秒";
+                    "<mspace=0.72em>0.00</mspace>";
         }
     }
 
