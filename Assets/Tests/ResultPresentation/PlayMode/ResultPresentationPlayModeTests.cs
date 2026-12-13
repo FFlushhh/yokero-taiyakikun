@@ -443,11 +443,12 @@ public sealed class ResultPresentationPlayModeTests
             () => _rankingText.gameObject.activeInHierarchy,
             "ランキングが表示されませんでした。");
 
+        // 表示直後は文字メッシュが未生成の場合があるため、先に更新する。
+        AssertRankingLayout(expectedIndex);
+
         Assert.That(
             _rankingText.GetParsedText(),
             Does.Contain($"{survivalTime:F2}秒 ランクイン！"));
-
-        AssertRankingLayout(expectedIndex);
 
         yield return Click(GetCanvasCenter());
 
