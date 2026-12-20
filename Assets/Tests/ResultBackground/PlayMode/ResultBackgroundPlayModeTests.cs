@@ -361,6 +361,22 @@ public sealed class ResultBackgroundPlayModeTests
     // UI検証
     // ----------------------------------------
 
+    private void SimulateFocusGain()
+    {
+        MethodInfo focusMethod = _resultManager
+            .GetType()
+            .GetMethod("OnApplicationFocus", FieldFlags);
+
+        Assert.That(
+            focusMethod,
+            Is.Not.Null,
+            "OnApplicationFocusが見つかりません。");
+
+        focusMethod.Invoke(
+            _resultManager,
+            new object[] { true });
+    }
+
     private IEnumerator VerifyResultUI(
         float survivalTime,
         bool expectedGameClear)
@@ -394,6 +410,13 @@ public sealed class ResultBackgroundPlayModeTests
         while (!retryButton.IsInteractable() ||
             !titleButton.IsInteractable())
         {
+            // UI表示の検証中に実環境のフォーカス喪失が届いた場合だけ復帰を模擬する。
+            // 毎フレーム復帰を通知すると無入力時間も毎回リセットされる。
+            if (!Application.isFocused && !(bool)GetField("_hasApplicationFocus"))
+            {
+                SimulateFocusGain();
+            }
+
             if (Time.realtimeSinceStartupAsDouble >= deadline)
             {
                 Mouse mouse = Mouse.current;
@@ -542,18 +565,7 @@ public sealed class ResultBackgroundPlayModeTests
 
         _resultManager = managers[0];
 
-        MethodInfo focusMethod = _resultManager
-            .GetType()
-            .GetMethod("OnApplicationFocus", FieldFlags);
-
-        Assert.That(
-            focusMethod,
-            Is.Not.Null,
-            "OnApplicationFocusが見つかりません。");
-
-        focusMethod.Invoke(
-            _resultManager,
-            new object[] { true });
+        SimulateFocusGain();
 
         _gameOverRoot =
             (GameObject)GetField("_gameOverBackgroundRoot");

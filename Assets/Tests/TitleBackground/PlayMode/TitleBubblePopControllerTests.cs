@@ -14,6 +14,8 @@
  * - 泡が存在しない位置をクリックしても破壊されないこと
  * - 複数のParticleが重なっていても1クリックで1個だけ破壊すること
  * - UIのGraphicRaycasterによる判定が通常泡より優先されること
+ * - 遷移中の押下をロック解除後に持ち越さないこと
+ * - 命中時のみ演出が1粒発生し、ボタン解放時に増えないこと
  *
  * 【テスト方式】
  * Play Mode / UnityTest
@@ -37,6 +39,7 @@ public sealed class TitleBubblePopControllerTests
     private readonly List<GameObject> _objects = new List<GameObject>();
     private Camera _camera;
     private ParticleSystem _particles;
+    private ParticleSystem _effect;
     private TitleBubblePopController _controller;
     private int _eventCount;
 
@@ -76,11 +79,21 @@ public sealed class TitleBubblePopControllerTests
         _particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         _particles.Play();
 
+        // 入力テストでは粒子の時間を止め、低fpsでも発生数を比較できるようにする。
+        _effect = Make("PopEffect").AddComponent<ParticleSystem>();
+        _effect.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var effectMain = _effect.main;
+        effectMain.simulationSpace = ParticleSystemSimulationSpace.World;
+        effectMain.simulationSpeed = 0f;
+        var effectEmission = _effect.emission;
+        effectEmission.enabled = false;
+
         GameObject root = Make("Interaction");
         root.SetActive(false);
         _controller = root.AddComponent<TitleBubblePopController>();
         TitlePlayTestUtil.SetField(_controller, "_targetCamera", _camera);
         TitlePlayTestUtil.SetField(_controller, "_bubbleSystems", new[] { _particles });
+        TitlePlayTestUtil.SetField(_controller, "_popEffect", _effect);
         root.SetActive(true);
         _controller.BubblePopped += _ => _eventCount++;
         yield return null;
@@ -136,6 +149,7 @@ public sealed class TitleBubblePopControllerTests
         Assert.AreEqual(1, _particles.particleCount);
         Click(Vector3.zero);
         Assert.AreEqual(1, _eventCount);
+        Assert.AreEqual(1, _effect.particleCount);
         _particles.Simulate(0.02f, true, false);
         Assert.AreEqual(0, _particles.particleCount);
         yield return null;
@@ -147,6 +161,7 @@ public sealed class TitleBubblePopControllerTests
         Emit(Vector3.zero);
         Click(new Vector3(4f, 4f, 0f));
         Assert.AreEqual(0, _eventCount);
+        Assert.AreEqual(0, _effect.particleCount);
         Assert.AreEqual(1, _particles.particleCount);
         yield return null;
     }
@@ -159,6 +174,7 @@ public sealed class TitleBubblePopControllerTests
         Assert.AreEqual(2, _particles.particleCount);
         Click(Vector3.zero);
         Assert.AreEqual(1, _eventCount);
+        Assert.AreEqual(1, _effect.particleCount);
         _particles.Simulate(0.02f, true, false);
         Assert.AreEqual(1, _particles.particleCount);
         yield return null;
@@ -235,6 +251,7 @@ public sealed class TitleBubblePopControllerTests
 
         // UIが優先されたため、泡の破壊イベントは発生しない。
         Assert.AreEqual(0, _eventCount);
+        Assert.AreEqual(0, _effect.particleCount);
 
         // 泡そのものも削除されていないこと。
         Assert.AreEqual(1, _particles.particleCount);
@@ -243,6 +260,35 @@ public sealed class TitleBubblePopControllerTests
         yield return null;
 
         Assert.AreEqual(0, _eventCount);
+        Assert.AreEqual(0, _effect.particleCount);
+    }
+
+    [UnityTest]
+    public IEnumerator Transition_HeldPressDoesNotCarryOver_NewPressPopsOnce()
+    {
+        var main = _particles.main;
+        main.simulationSpeed = 0f;
+        Emit(Vector3.zero);
+        _controller.IsTransitionInputBlocked = true;
+        _inputFixture.Move(_testMouse.position, (Vector2)_camera.WorldToScreenPoint(Vector3.zero));
+        yield return null;
+        _inputFixture.Press(_testMouse.leftButton);
+        yield return null;
+        Assert.AreEqual(0, _eventCount);
+        _controller.IsTransitionInputBlocked = false;
+        yield return null;
+        _inputFixture.Release(_testMouse.leftButton);
+        yield return null;
+        Assert.AreEqual(1, _particles.particleCount);
+        Assert.AreEqual(0, _eventCount);
+        Assert.AreEqual(0, _effect.particleCount);
+
+        _inputFixture.Press(_testMouse.leftButton);
+        yield return null;
+        _inputFixture.Release(_testMouse.leftButton);
+        yield return null;
+        Assert.AreEqual(1, _eventCount);
+        Assert.AreEqual(1, _effect.particleCount);
     }
 
     [UnityTest]
@@ -275,6 +321,7 @@ public sealed class TitleBubblePopControllerTests
 
         // 実際のUpdate経由でイベントが1回発火したこと。
         Assert.AreEqual(1, _eventCount);
+        Assert.AreEqual(1, _effect.particleCount);
 
         // クリックされたParticleが削除されること。
         _particles.Simulate(0.02f, true, false);
@@ -286,5 +333,6 @@ public sealed class TitleBubblePopControllerTests
 
         // 追加の破壊イベントが発生していないこと。
         Assert.AreEqual(1, _eventCount);
+        Assert.AreEqual(1, _effect.particleCount);
     }
 }

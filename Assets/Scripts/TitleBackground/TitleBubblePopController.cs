@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// タイトル画面の泡をクリックして割る。
-/// 1クリックにつき、最も近い生存Particleを1個だけ削除する。
+/// 可視円内の候補を優先し、中心が最も近い泡を1個だけ割る。
 /// </summary>
 public sealed class TitleBubblePopController : MonoBehaviour
 {
@@ -16,8 +16,8 @@ public sealed class TitleBubblePopController : MonoBehaviour
     [SerializeField] private ParticleSystem[] _bubbleSystems;
 
     [Header("Click Settings")]
-    [SerializeField, Range(0.1f, 2f)]
-    private float _hitRadiusMultiplier = 0.9f;
+    [SerializeField, Min(0f), Tooltip("画面高1080pxで可視半径に加える操作余白（px）")]
+    private float _hitPaddingAt1080p = 3f;
 
     [SerializeField, Min(0f)]
     private float _minimumHitRadiusPixels = 12f;
@@ -32,11 +32,21 @@ public sealed class TitleBubblePopController : MonoBehaviour
     [Header("Optional Effect")]
     [SerializeField] private ParticleSystem _popEffect;
 
-    [SerializeField, Min(0)]
-    private int _effectParticleCount = 5;
+    [SerializeField, Tooltip("起動時に破裂の動きを抑え、最初の絵だけを短くフェードします。")]
+    private bool _reducePopMotion;
+
+    // 通常泡3種の可視幅と、破裂シートの最初の弧の実測幅。
+    private const float BubbleVisibleFraction = 7f / 8f;
+    private const float FirstFrameVisibleFraction = 22f / 32f;
+    private const float FirstFrameWidthRatio = 1.05f;
 
     // クリックされた泡のワールド座標を通知する。
     public event Action<Vector3> BubblePopped;
+    
+    /// <summary>
+    /// シーン遷移演出中の通常泡へのクリック入力を禁止する。
+    /// </summary>
+    public bool IsTransitionInputBlocked { get; set; }
 
     private ParticleSystem.Particle[][] _buffers;
 
@@ -79,16 +89,41 @@ public sealed class TitleBubblePopController : MonoBehaviour
             _buffers[i] = new ParticleSystem.Particle[capacity];
         }
 
-        if (_popEffect != null)
+        // 誤って通常泡を参照しても、発生源を停止したり再利用したりしない。
+        if (_popEffect != null && Array.IndexOf(_bubbleSystems, _popEffect) >= 0)
         {
-            // Inspector側ではEmission Rateを0にする。
-            // 手動Emitした粒子を更新できる状態にする。
-            _popEffect.Play();
+            Debug.LogWarning("通常泡と破裂演出には別のParticle Systemが必要です。", this);
+            _popEffect = null;
+        }
+
+        if (_popEffect != null && _reducePopMotion)
+        {
+            var main = _popEffect.main;
+            main.startLifetime = 1f / 12f;
+            var sheet = _popEffect.textureSheetAnimation;
+            sheet.frameOverTime = new ParticleSystem.MinMaxCurve(0f);
+            // 専用VFXに設定済みの、不透明から透明へのグラデーションを使う。
+            var fade = _popEffect.colorOverLifetime;
+            fade.enabled = true;
+        }
+    }
+
+    private void OnDisable()
+    {
+        // 別ルートの専用VFXに、無効化前の破裂を残さない。
+        if (_buffers != null && _popEffect != null && _popEffect.gameObject.activeInHierarchy)
+        {
+            _popEffect.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
     }
 
     private void Update()
     {
+        if (IsTransitionInputBlocked)
+        {
+            return;
+        }
+        
         Mouse mouse = Mouse.current;
 
         if (mouse == null ||
@@ -142,11 +177,21 @@ public sealed class TitleBubblePopController : MonoBehaviour
 
     private void TryPopBubble(Vector2 screenPoint)
     {
+        if (!isActiveAndEnabled || IsTransitionInputBlocked ||
+            _targetCamera == null || _buffers == null ||
+            !IsFinite(screenPoint.x) || !IsFinite(screenPoint.y))
+        {
+            return;
+        }
+
         int selectedSystem = -1;
         int selectedParticle = -1;
         int selectedAliveCount = 0;
 
-        float bestScore = float.PositiveInfinity;
+        float padding = _hitPaddingAt1080p * _targetCamera.pixelHeight / 1080f;
+        float selectedVisibleRadius = 0f;
+        float bestDistanceSquared = float.PositiveInfinity;
+        bool bestInside = false;
         Vector3 selectedWorldPosition = Vector3.zero;
 
         for (int s = 0; s < _bubbleSystems.Length; s++)
@@ -168,10 +213,15 @@ public sealed class TitleBubblePopController : MonoBehaviour
 
             int aliveCount = system.GetParticles(buffer);
             ParticleSystem.MainModule main = system.main;
+            float sizeScale = GetSizeScale(system, main);
 
             for (int i = 0; i < aliveCount; i++)
             {
                 ParticleSystem.Particle particle = buffer[i];
+                if (particle.remainingLifetime <= 0f)
+                {
+                    continue;
+                }
 
                 Vector3 worldPosition =
                     GetWorldPosition(system, main, particle.position);
@@ -185,47 +235,41 @@ public sealed class TitleBubblePopController : MonoBehaviour
                     continue;
                 }
 
-                // Particleの現在サイズから半径を求める。
-                float sizeScale = GetSizeScale(system, main);
-
-                float worldRadius =
-                    particle.GetCurrentSize(system) *
-                    sizeScale * 0.5f;
-
-                Vector3 edgePosition =
-                    worldPosition +
-                    _targetCamera.transform.right * worldRadius;
-
-                Vector3 screenEdge =
-                    _targetCamera.WorldToScreenPoint(edgePosition);
-
-                float radiusPixels = Mathf.Max(
-                    _minimumHitRadiusPixels,
-                    Vector2.Distance(
-                        screenPosition,
-                        screenEdge) * _hitRadiusMultiplier);
-
-                Vector2 delta =
-                    screenPoint - (Vector2)screenPosition;
-
-                float distanceSquared = delta.sqrMagnitude;
-                float radiusSquared = radiusPixels * radiusPixels;
-
-                if (distanceSquared > radiusSquared)
+                // クリック時点のサイズを一度だけ取得し、判定と破裂で共有する。
+                float visibleRadius = particle.GetCurrentSize(system) *
+                    sizeScale * 0.5f * BubbleVisibleFraction;
+                if (visibleRadius <= 0f || !IsFinite(visibleRadius))
                 {
                     continue;
                 }
 
-                // 半径で正規化して重なりを比較する。
-                float score = distanceSquared / radiusSquared;
+                Vector3 edgePosition = worldPosition +
+                    _targetCamera.transform.right * visibleRadius;
 
-                if (score < bestScore)
+                Vector3 screenEdge =
+                    _targetCamera.WorldToScreenPoint(edgePosition);
+
+                float visibleRadiusPixels = Vector2.Distance(screenPosition, screenEdge);
+                float hitRadius = Mathf.Max(_minimumHitRadiusPixels, visibleRadiusPixels + padding);
+                float distanceSquared = (screenPoint - (Vector2)screenPosition).sqrMagnitude;
+                if (visibleRadiusPixels <= 0f || !IsFinite(visibleRadiusPixels) ||
+                    distanceSquared > hitRadius * hitRadius)
                 {
-                    bestScore = score;
+                    continue;
+                }
+
+                // 余白だけに触れた泡より可視円内を優先。同距離では先に見つけた粒子を残す。
+                bool inside = distanceSquared <= visibleRadiusPixels * visibleRadiusPixels;
+                if (selectedSystem < 0 || (inside && !bestInside) ||
+                    (inside == bestInside && distanceSquared < bestDistanceSquared))
+                {
+                    bestInside = inside;
+                    bestDistanceSquared = distanceSquared;
                     selectedSystem = s;
                     selectedParticle = i;
                     selectedAliveCount = aliveCount;
                     selectedWorldPosition = worldPosition;
+                    selectedVisibleRadius = visibleRadius;
                 }
             }
         }
@@ -249,9 +293,14 @@ public sealed class TitleBubblePopController : MonoBehaviour
 
         _popSoundGroup?.TryPlay(_popAudioSource);
 
-        EmitPopEffect(selectedWorldPosition);
+        EmitPopEffect(selectedWorldPosition, selectedVisibleRadius);
 
         BubblePopped?.Invoke(selectedWorldPosition);
+    }
+
+    private static bool IsFinite(float value)
+    {
+        return !float.IsNaN(value) && !float.IsInfinity(value);
     }
 
     private static Vector3 GetWorldPosition(
@@ -301,21 +350,39 @@ public sealed class TitleBubblePopController : MonoBehaviour
             Mathf.Abs(scale.y));
     }
 
-    private void EmitPopEffect(Vector3 worldPosition)
+    private void EmitPopEffect(Vector3 worldPosition, float visibleRadius)
     {
-        if (_popEffect == null ||
-            _effectParticleCount <= 0)
+        // 演出が利用できない場合も、呼び出し元は通常どおり破壊を通知する。
+        if (_popEffect == null || !_popEffect.gameObject.activeInHierarchy)
         {
             return;
         }
 
-        // Pop Effect側のSimulation SpaceはWorldにする。
-        ParticleSystem.EmitParams parameters =
-            new ParticleSystem.EmitParams
-            {
-                position = worldPosition
-            };
+        var main = _popEffect.main;
+        if (_popEffect.particleCount >= main.maxParticles)
+        {
+            return;
+        }
 
-        _popEffect.Emit(parameters, _effectParticleCount);
+        // 等倍の専用VFXに、元の可視直径の105%で最初の弧を描く。操作余白は含めない。
+        float size = 2f * visibleRadius * FirstFrameWidthRatio / FirstFrameVisibleFraction;
+        if (!IsFinite(size) || size <= 0f)
+        {
+            return;
+        }
+
+        if (!_popEffect.isPlaying)
+        {
+            _popEffect.Play(false);
+        }
+
+        // 4コマを1粒で再生。連打時も前の粒を消さず、子システムには伝播させない。
+        _popEffect.Emit(new ParticleSystem.EmitParams
+        {
+            position = worldPosition,
+            startSize = size,
+            velocity = Vector3.zero,
+            applyShapeToPosition = false
+        }, 1);
     }
 }
