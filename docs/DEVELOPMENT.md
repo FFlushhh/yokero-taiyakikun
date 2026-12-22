@@ -63,6 +63,7 @@ Unity Editorで`Assets/Scenes/TitleScene.unity`を開き、Playボタンから�
 - タイトル画面のオブジェクト設定
 - タイトルロゴのインタラクション
 - 泡の破壊処理と隠し演出
+- [水中背景のクリック・タッチ演出と検証手順](UNDERWATER_CLICK_FEEDBACK.md)
 - [通常泡の破裂演出・テストと合格基準](NORMAL_BUBBLE_POP.md)
 - タイトル画面の各種エフェクト
 
