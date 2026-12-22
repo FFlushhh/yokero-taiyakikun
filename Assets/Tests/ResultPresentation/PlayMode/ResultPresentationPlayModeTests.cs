@@ -63,7 +63,7 @@ using UnityEngine.UI;
 
 using Object = UnityEngine.Object;
 
-public sealed class ResultPresentationPlayModeTests
+public sealed partial class ResultPresentationPlayModeTests
 {
     private const string SceneName = "ResultScene";
     private const string SurvivalTimeKey = "LastSurvivalTime";

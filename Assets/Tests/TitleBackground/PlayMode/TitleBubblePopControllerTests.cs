@@ -34,7 +34,7 @@ using UnityEngine.TestTools;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
 
-public sealed class TitleBubblePopControllerTests
+public sealed partial class TitleBubblePopControllerTests
 {
     private readonly List<GameObject> _objects = new List<GameObject>();
     private Camera _camera;
@@ -102,22 +102,27 @@ public sealed class TitleBubblePopControllerTests
     [UnityTearDown]
     public IEnumerator TearDown()
     {
-        // テスト用GameObjectを破棄する
-        foreach (var obj in _objects)
+        try
         {
-            if (obj != null)
+            if (_testSprite) UnityEngine.Object.Destroy(_testSprite);
+            // テスト用GameObjectを破棄する
+            foreach (var obj in _objects)
             {
-                UnityEngine.Object.Destroy(obj);
+                if (obj != null)
+                {
+                    UnityEngine.Object.Destroy(obj);
+                }
             }
+
+            _objects.Clear();
+
+            // Destroyによる破棄処理を完了させる
+            yield return null;
         }
-
-        _objects.Clear();
-
-        // Destroyによる破棄処理を完了させる
-        yield return null;
-
-        // テスト開始前のInput Systemへ復元する
-        _inputFixture.TearDown();
+        finally
+        {
+            _inputFixture.TearDown();
+        }
     }
 
     private GameObject Make(string name)

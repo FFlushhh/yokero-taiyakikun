@@ -84,7 +84,7 @@ InspectorのReduce Pop Motionを起動前にオンにすると、最初の絵の
 | DestroyedEffect_DoesNotBlockNextPop | VFX破棄後も削除・通知 |
 | DestroyedCamera_IgnoresClickWithoutConsumingSource | カメラ破棄後の安全な無視 |
 
-TitleBubblePopControllerTests の Transition_HeldPressDoesNotCarryOver_NewPressPopsOnce は遷移中の押しっぱなしと解除後の再押下を検証。実マウスの代わりにInputTestFixtureで仮想入力を作る。UI上や空振りは発生ゼロ、押下は1粒、解放で増えない。
+TitleBubblePopControllerTests の Transition_HeldPressDoesNotCarryOver_NewPressPopsOnce は遷移中の押しっぱなしと解除後の再押下を検証。実マウスの代わりにInputTestFixtureで仮想入力を作る。UI上や空振りは通常泡の破裂がゼロ、押下は1粒、解放で増えない。
 この入力テストでは模擬VFXのsimulationSpeedを0にして寿命切れによる不安定さを避けている。短い寿命は別のPlayModeテストでSimulateを使って検証する。
 既存の TitleBubbleSecretTriggerTests、TitleSceneInteractionTests、巨大泡・ロゴ・シーン設定テスト、および遷移関連テストを回帰確認する。
 
@@ -95,7 +95,7 @@ UnityでTitleSceneを開き、1920×1080のGame ViewでPlay。v5導入済みで�
 | 操作 | 合格基準 |
 |---|---|
 | 左右の大きな泡と中央の小さな泡を複数回割る | 押した瞬間に割れ、音と絵のずれを感じにくい。輪郭の変化が見え、約0.13秒で消える。カーソルから破片が見える |
-| 泡の中心・縁、重なる泡、空白、破裂後の位置を押す | 1押下1個、対象位置に演出。新しい泡が無い箇所と残像のみの箇所で追加音や演出なし |
+| 泡の中心・縁、重なる泡、空白、破裂後の位置を押す | 1押下1個、対象位置に演出。空白・残像のみの箇所では破裂、SE、BubblePopped通知なし。受付可能な背景では[水の輪・微細な泡・ハイライト](UNDERWATER_CLICK_FEEDBACK.md)のみ発生 |
 | 数秒間連打、押しっぱなし | 押下ごとに独立して反応、押しっぱなしで反復なし、取り残された残像なし |
 | 泡を10個割り、隠し演出を最後まで実行する | 抽選・発動SEが従来どおり。巨大泡は4クリックで破壊、小気泡12個の演出は変更なし |
 | ロゴ上、スタートボタン、ダイブ演出、通常のゲームプレイ、リトライ・タイトル復帰 | 意図しない泡の消滅やSEがなく、UIと遷移が従来どおり。v5では幕の間の入力禁止を維持 |

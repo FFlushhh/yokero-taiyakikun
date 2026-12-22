@@ -12,6 +12,8 @@
  * 実際のTitleSceneを読み込み、通常泡の破壊イベントから
  * 隠し演出の発動・終了・再発動までのコンポーネント間連携を検証する。
  *
+ * 前面の水中演出がロゴやボタンへの入力を遮らない構成も確認する。
+ *
  * 【主なテスト内容】
  * - 通常泡の破壊イベント10回で巨大泡が発動すること
  * - 巨大泡の4回クリックで演出が正常終了すること
@@ -64,6 +66,23 @@ public sealed class TitleSceneInteractionTests
         Assert.IsNotNull(_giant);
         Assert.IsNotNull(_taiyaki);
         Assert.IsFalse(_trigger.IsEffectRunning);
+    }
+
+    [UnityTest]
+    public IEnumerator ForegroundFeedback_UsesSeparateCanvasAboveLogoWithoutRaycastTargets()
+    {
+        var canvas = GameObject.Find("UnderwaterClickCanvas").GetComponent<Canvas>();
+        var logo = GameObject.Find("TitleLogo").GetComponentInParent<Canvas>();
+        Assert.AreEqual(logo.worldCamera, canvas.worldCamera);
+        Assert.AreEqual(logo.sortingLayerID, canvas.sortingLayerID);
+        Assert.Greater(canvas.sortingOrder, logo.sortingOrder);
+        Assert.IsEmpty(canvas.GetComponentsInChildren<GraphicRaycaster>(true));
+        // 初回演出中はCanvasが非表示でも、Awakeで作られた予備枠を含めて検査できる。
+        var images = canvas.GetComponentsInChildren<Image>(true);
+        Assert.AreEqual(16 * 6, images.Length);
+        foreach (var image in images)
+            Assert.IsFalse(image.raycastTarget, image.name);
+        yield break;
     }
 
     private static void HitActualGiantButton(int times)
