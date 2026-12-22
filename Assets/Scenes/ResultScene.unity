@@ -1071,6 +1071,7 @@ MonoBehaviour:
   _backToTitleButton: {fileID: 194450667}
   _inputBlocker: {fileID: 955752542}
   _diveTransition: {fileID: 1738173806}
+  _bubbleTransitionSettings: {fileID: 11400000, guid: c8d6421577c44d5eb0d1e3e174ef8b6e, type: 2}
   _showRankingDelay: 1.5
   _showButtonsDelay: 1
   _highlightDuration: 0.8
