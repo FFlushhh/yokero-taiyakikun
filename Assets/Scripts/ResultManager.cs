@@ -100,6 +100,11 @@ public sealed class ResultManager : MonoBehaviour
     private int _presentationStartFrame;
     private double _lastInputTime;
 
+    // スキップ・解放待ちを含む既存の状態遷移は変更しない。
+    public bool CanPlayBackgroundFeedback => isActiveAndEnabled && _hasApplicationFocus &&
+        _state == PresentationState.Ready && !BubbleSceneTransition.IsRunning &&
+        !DiveSceneTransition.IsTransitioning;
+
     private bool CanSkip => _newRankIndex == NoRankIndex;
 
     private void Awake()

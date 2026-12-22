@@ -175,14 +175,59 @@ public sealed class TitleBubblePopController : MonoBehaviour
         return false;
     }
 
+    public event Action<Vector2> BackgroundPressed;
+    public int LastPopFrame { get; private set; } = -1;
+    public Vector2 LastPopPoint { get; private set; }
+
+    private struct BubbleSelection
+    {
+        public int SystemIndex, ParticleIndex, Count;
+        public Vector3 Position;
+        public float Radius;
+    }
+
+    public bool CanQueryBubbles => isActiveAndEnabled && !IsTransitionInputBlocked &&
+        _targetCamera != null && _buffers != null;
+
+    // タッチの除外判定では粒子を削除せず、音や隠し演出も発生させない。
+    public bool IsBubbleAt(Vector2 screenPoint) => TrySelectBubble(screenPoint, out _);
+
     private void TryPopBubble(Vector2 screenPoint)
     {
-        if (!isActiveAndEnabled || IsTransitionInputBlocked ||
-            _targetCamera == null || _buffers == null ||
-            !IsFinite(screenPoint.x) || !IsFinite(screenPoint.y))
+        if (!TrySelectBubble(screenPoint, out BubbleSelection hit))
         {
+            if (CanQueryBubbles && IsFinite(screenPoint.x) && IsFinite(screenPoint.y) &&
+                _targetCamera.pixelRect.Contains(screenPoint))
+                BackgroundPressed?.Invoke(screenPoint);
             return;
         }
+
+        LastPopFrame = Time.frameCount;
+        LastPopPoint = screenPoint;
+        // 選択されたParticleのみを削除。
+        ParticleSystem targetSystem =
+            _bubbleSystems[hit.SystemIndex];
+
+        ParticleSystem.Particle[] targetBuffer =
+            _buffers[hit.SystemIndex];
+
+        targetBuffer[hit.ParticleIndex].remainingLifetime = -1f;
+
+        targetSystem.SetParticles(
+            targetBuffer, hit.Count);
+
+        _popSoundGroup?.TryPlay(_popAudioSource);
+
+        EmitPopEffect(hit.Position, hit.Radius);
+
+        BubblePopped?.Invoke(hit.Position);
+    }
+
+    private bool TrySelectBubble(Vector2 screenPoint, out BubbleSelection hit)
+    {
+        hit = default;
+        if (!CanQueryBubbles || !IsFinite(screenPoint.x) || !IsFinite(screenPoint.y))
+            return false;
 
         int selectedSystem = -1;
         int selectedParticle = -1;
@@ -274,28 +319,15 @@ public sealed class TitleBubblePopController : MonoBehaviour
             }
         }
 
-        if (selectedSystem < 0)
+        hit = new BubbleSelection
         {
-            return;
-        }
-
-        // 選択されたParticleのみを削除。
-        ParticleSystem targetSystem =
-            _bubbleSystems[selectedSystem];
-
-        ParticleSystem.Particle[] targetBuffer =
-            _buffers[selectedSystem];
-
-        targetBuffer[selectedParticle].remainingLifetime = -1f;
-
-        targetSystem.SetParticles(
-            targetBuffer, selectedAliveCount);
-
-        _popSoundGroup?.TryPlay(_popAudioSource);
-
-        EmitPopEffect(selectedWorldPosition, selectedVisibleRadius);
-
-        BubblePopped?.Invoke(selectedWorldPosition);
+            SystemIndex = selectedSystem,
+            ParticleIndex = selectedParticle,
+            Count = selectedAliveCount,
+            Position = selectedWorldPosition,
+            Radius = selectedVisibleRadius
+        };
+        return selectedSystem >= 0;
     }
 
     private static bool IsFinite(float value)

@@ -1947,6 +1947,7 @@ RectTransform:
   - {fileID: 1900000202}
   - {fileID: 2082965003}
   - {fileID: 194450666}
+  - {fileID: 410000011}
   - {fileID: 1876362691}
   - {fileID: 955752541}
   m_Father: {fileID: 0}
@@ -2666,6 +2667,88 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1900000211}
   m_CullTransparentMesh: 1
+--- !u!1 &410000010
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 410000011}
+  - component: {fileID: 410000012}
+  - component: {fileID: 410000013}
+  m_Layer: 5
+  m_Name: UnderwaterClickEffectRoot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &410000011
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 410000010}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1485521439}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &410000012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 410000010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fb53a13fb5134c37bd3e643841baf262, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::UnderwaterClickEffect
+  _bubbleSprite: {fileID: 21300000, guid: 54a8c591c604e6c46abe5dd1aa633460, type: 3}
+  _settings:
+    ringStartDiameter: 12
+    ringEndDiameter: 72
+    ringDuration: 0.25
+    ringColor: {r: 0.7647059, g: 0.9490196, b: 1, a: 0.7}
+    bubbleCountMin: 2
+    bubbleCountMax: 4
+    bubbleSizeRange: {x: 4, y: 10}
+    bubbleLifetimeRange: {x: 0.3, y: 0.45}
+    bubbleRiseRange: {x: 20, y: 40}
+    bubbleSpreadRange: {x: 6, y: 20}
+    bubbleOpacity: 0.8
+    highlightSize: 8
+    highlightDuration: 0.08
+    highlightColor: {r: 0.88235295, g: 0.98039216, b: 1, a: 0.8}
+--- !u!114 &410000013
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 410000010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3388700db474eda97be2a339bdd47c7, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::UnderwaterClickController
+  _sceneType: 1
+  _canvas: {fileID: 1485521438}
+  _titleDisplay: {fileID: 0}
+  _bubblePopController: {fileID: 0}
+  _resultManager: {fileID: 930582820}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
