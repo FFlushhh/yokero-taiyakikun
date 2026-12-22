@@ -16,7 +16,7 @@ public class EnemySpawner : MonoBehaviour
     [SerializeField] private float maxSpawnInterval = 1f;
     [SerializeField] private float minSpawnInterval = 0.2f; 
     [SerializeField] private float largeSpawnInterval = 5f; 
-    [SerializeField] private float largeStartTime = 50f;    
+    [SerializeField] private float largeStartTime = 46f;    
     [SerializeField] private float largeBaseSpeed = 9f;     
 
     [Header("Enemy Speed Settings")]
