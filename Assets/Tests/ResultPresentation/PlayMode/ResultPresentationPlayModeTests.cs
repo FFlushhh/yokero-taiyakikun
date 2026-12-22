@@ -1866,8 +1866,19 @@ public sealed class ResultPresentationPlayModeTests
             Time.realtimeSinceStartupAsDouble +
             TimeoutSeconds;
 
+        bool restoredFocus = false;
         while (GetState() != ReadyState)
         {
+            // 非アクティブなEditorから遅れて届く通知に一度だけ対応する。
+            // フォーカス喪失中の検証は各テストの明示的な復帰操作より前に行う。
+            if (!restoredFocus && GetState() == WaitingState &&
+                !Application.isFocused && !GetField<bool>("_hasApplicationFocus"))
+            {
+                restoredFocus = true;
+                Debug.Log("ResultReady: restoring fixture focus once");
+                InvokeMethod("OnApplicationFocus", true);
+            }
+
             if (Time.realtimeSinceStartupAsDouble >= deadline)
             {
                 Assert.Fail(
