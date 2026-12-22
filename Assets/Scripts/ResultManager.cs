@@ -5,7 +5,6 @@ using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
 
@@ -22,7 +21,6 @@ public sealed class ResultManager : MonoBehaviour
 
     private const string SurvivalTimeKey = "LastSurvivalTime";
     private const string RankingKeyPrefix = "Rank";
-    private const string TitleSceneName = "TitleScene";
 
     private const float HighlightSpeed = 4f;
     private const float HighlightMinAlpha = 0.5f;
@@ -57,6 +55,7 @@ public sealed class ResultManager : MonoBehaviour
 
     [Header("Scene Transition")]
     [SerializeField] private DiveSceneTransition _diveTransition;
+    [SerializeField] private BubbleTransitionSettings _bubbleTransitionSettings;
 
     [Header("Sequence Timing (seconds)")]
     [FormerlySerializedAs("showRankingDelay")]
@@ -126,9 +125,36 @@ public sealed class ResultManager : MonoBehaviour
         UpdateRanking();
     }
 
+    internal BubbleSceneTransition PreparedReturn { get; private set; }
+
+    internal BubbleSceneTransition TakePreparedReturn()
+    {
+        BubbleSceneTransition prepared = PreparedReturn;
+        PreparedReturn = null;
+        return prepared;
+    }
+
+    internal Vector2 ReturnOrigin
+    {
+        get
+        {
+            RectTransform rect = (RectTransform)_backToTitleButton.transform;
+            Canvas canvas = _backToTitleButton.GetComponentInParent<Canvas>().rootCanvas;
+            Camera camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            Vector2 point = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center));
+            return new Vector2(Mathf.Clamp01(point.x / Mathf.Max(1, Screen.width)),
+                Mathf.Clamp01(point.y / Mathf.Max(1, Screen.height)));
+        }
+    }
+
     private void OnDisable()
     {
         _state = PresentationState.Stopped;
+        BubbleSceneTransition prepared = TakePreparedReturn();
+        if (prepared != null)
+        {
+            Destroy(prepared.gameObject);
+        }
 
         CancelPresentation();
 
@@ -331,6 +357,15 @@ public sealed class ResultManager : MonoBehaviour
 
         _retryButton.gameObject.SetActive(true);
         _backToTitleButton.gameObject.SetActive(true);
+
+        // 入力解放待ちの間に通常のCanvas更新を通す。タイトルの読み込みは押下まで行わない。
+        if (PreparedReturn == null)
+        {
+            PreparedReturn = BubbleSceneTransition.PrepareReturn(this, _bubbleTransitionSettings);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            BubbleReturnTrace.Prepare();
+#endif
+        }
 
         _state = PresentationState.WaitingForInputRelease;
         _lastInputTime = Time.unscaledTimeAsDouble;
@@ -643,15 +678,17 @@ public sealed class ResultManager : MonoBehaviour
             return;
         }
 
-        try
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        BubbleReturnTrace.StartPlayer();
+#endif
+        if (!BubbleSceneTransition.TryReturnToTitle(
+            this, _bubbleTransitionSettings, _bgm, RestoreInputAfterTransitionFailure))
         {
-            SceneManager.LoadScene(TitleSceneName);
-        }
-        catch (Exception exception)
-        {
-            Debug.LogException(exception, this);
             RestoreInputAfterTransitionFailure();
         }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        BubbleReturnTrace.Returned();
+#endif
     }
 
     private bool TryBeginTransition()
@@ -659,6 +696,7 @@ public sealed class ResultManager : MonoBehaviour
         if (!isActiveAndEnabled ||
             !_hasApplicationFocus ||
             _state != PresentationState.Ready ||
+            BubbleSceneTransition.IsRunning ||
             DiveSceneTransition.IsTransitioning)
         {
             return false;

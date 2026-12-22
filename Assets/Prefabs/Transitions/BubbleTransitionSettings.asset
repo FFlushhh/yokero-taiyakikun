@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ffeac131cf574acb883a37fc9124a52f, type: 3}
+  m_Name: BubbleTransitionSettings
+  m_EditorClassIdentifier: Assembly-CSharp::BubbleTransitionSettings
+  _coverSeconds: 0.45
+  _revealSeconds: 0.35
+  _returnTailSeconds: 0.1
+  _introSeconds: 1.2
+  _introTailSeconds: 0.24
+  _introSpeedMultiplier: 0.48
+  _leadInSeconds: 0.1
+  _waveHeight: 0.032
+  _emissionScale: 1.15
+  _surfaceDetailOpacity: 0.8
+  _outwardDrift: 1
+  _surgeHeight: 0.13
+  _openingLead: 0.08
+  _returnRayOpacity: 0.1
+  _returnSize: 1.2
+  _editorHoldSeconds: 0
+  _deepColor: {r: 0.023529412, g: 0.10980392, b: 0.21176471, a: 1}
+  _middleColor: {r: 0.07058824, g: 0.34117648, b: 0.4745098, a: 1}
+  _surfaceColor: {r: 0.06666667, g: 0.47843137, b: 0.6862745, a: 1}
+  _lightRays: {fileID: 21300000, guid: fe2a83a9e50778d488282bf35e278b59, type: 3}
+  _lightOpacity: 0.24
+  _depths:
+  - _texture: {fileID: 2800000, guid: 54a8c591c604e6c46abe5dd1aa633460, type: 3}
+    _count: 64
+    _size: {x: 58, y: 88}
+    _opacity: {x: 0.3, y: 0.5}
+    _riseSpeed: {x: 1.72, y: 2.03}
+    _sway: 16
+  - _texture: {fileID: 2800000, guid: 60b53cfa45123774fa1d3c3414c3a7e8, type: 3}
+    _count: 48
+    _size: {x: 106, y: 152}
+    _opacity: {x: 0.53, y: 0.73}
+    _riseSpeed: {x: 2.12, y: 2.65}
+    _sway: 30
+  - _texture: {fileID: 2800000, guid: 8b3d64039d501bf438e9f50d64c9a470, type: 3}
+    _count: 36
+    _size: {x: 184, y: 260}
+    _opacity: {x: 0.75, y: 0.94}
+    _riseSpeed: {x: 2.8, y: 3.36}
+    _sway: 45
