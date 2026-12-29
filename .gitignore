@@ -31,3 +31,5 @@ Desktop.ini
 __MACOSX/
 __MACOSX.meta
 ._*
+# Unity Profiler captures
+/ProfilerCaptures/
