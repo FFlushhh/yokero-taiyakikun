@@ -25,10 +25,18 @@ internal sealed class BubbleReturnTrace
     private static bool _enabled;
     private readonly Sample[] _samples = new Sample[8192];
     private readonly char _mode;
+    private bool _profileOnly;
     private int _count;
     private double _start;
     private double _request = -1;
     private double _loaded = -1;
+    private double _requested = -1;
+    private int _requestFrame, _loadedFrame;
+    internal static bool ProfileValid { get; private set; }
+
+    // 同一フレーム内の完了も許容する。欠測や時刻の逆転は診断成功にしない。
+    private static bool Ordered(double start, double returned, double completed) =>
+        start >= 0 && start <= returned && returned <= completed && double.IsFinite(completed);
     private double _covered = -1;
     private double _present = -1;
     private double _drained = -1;
@@ -47,6 +55,7 @@ internal sealed class BubbleReturnTrace
         _current = null;
         _standby = null;
         _sequence = 0;
+        ProfileValid = false;
         _enabled = !Application.isEditor &&
             Array.IndexOf(Environment.GetCommandLineArgs(), "-bubbleTrace") >= 0;
     }
@@ -77,17 +86,32 @@ internal sealed class BubbleReturnTrace
         new BubbleReturnTrace(mode).Record(result).Forget();
     }
 
+    internal static void StartProfile(char mode, ResultManager result)
+    {
+        if (Busy || (mode != 'C' && mode != 'D') || !result || !result.PreparedReturn)
+            throw new InvalidOperationException("Profiler記録の開始条件を満たしていません。");
+        new BubbleReturnTrace(mode) { _profileOnly = true }.Record(result).Forget();
+    }
+
     internal static void Request()
     {
-        if (Busy) _current._request = _current.Ms;
+        if (!Busy) return;
+        _current._requestFrame = Time.frameCount;
+        _current._request = _current.Ms;
     }
 
     internal static void Observe(AsyncOperation operation)
     {
-        if (Busy && operation != null) operation.completed += _current.Loaded;
+        if (!Busy || operation == null) return;
+        _current._requested = _current.Ms;
+        operation.completed += _current.Loaded;
     }
 
-    private void Loaded(AsyncOperation operation) => _loaded = Ms;
+    private void Loaded(AsyncOperation operation)
+    {
+        _loaded = Ms;
+        _loadedFrame = Time.frameCount;
+    }
 
     internal static void Covered()
     {
@@ -113,6 +137,7 @@ internal sealed class BubbleReturnTrace
     {
         _current = this;
         Passed = false;
+        ProfileValid = false;
         var priority = Application.backgroundLoadingPriority;
         ProfilerRecorder gc = default;
         AsyncOperation load = null;
@@ -223,12 +248,14 @@ internal sealed class BubbleReturnTrace
         double previous = 0;
         var phaseMax = new System.Collections.Generic.Dictionary<string, double>();
         var intervals = new double[_count];
+        int worst = 0;
         int over = 0;
         int severe = 0;
         for (int i = 0; i < _count; i++)
         {
             Sample s = _samples[i];
             double dt = intervals[i] = s.Time - previous;
+            if (dt > intervals[worst]) worst = i;
             if (dt > 25) over++;
             if (dt >= 50) severe++;
             string phase = i == 0 ? "start" : Phase(previous);
@@ -247,8 +274,17 @@ internal sealed class BubbleReturnTrace
             (_mode == 'D' && _loaded >= 0 && _drained >= 0 &&
              SceneManager.GetActiveScene().name == "TitleScene");
         string name = $"Bubble_{_mode}_{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{++_sequence}";
+        if (_profileOnly) name = "Profile_" + name;
         string path = Path.Combine(Application.persistentDataPath, name);
         string report = FormattableString.Invariant($"BubbleTrace mode={_mode} editor={Application.isEditor} run={_sequence} valid={valid} count={_count} firstMs={_samples[0].Time:F3} invokeMs={_invoke:F3} requestMs={_request:F3} loadedMs={_loaded:F3} coveredMs={_covered:F3} presentMs={_present:F3} drainedMs={_drained:F3} over25={over} atLeast50={severe} max={max:F3} p99={p99:F3}");
+        // 最大区間の両端をCSVと対応付ける。LastValueはGC停止時間ではない。
+        int fromFrame = worst == 0 ? first : _samples[worst - 1].Frame;
+        bool ordered = Ordered(_request, _requested, _loaded);
+        double call = ordered ? _requested - _request : -1;
+        double wait = ordered ? _loaded - _requested : -1;
+        bool profile = valid && ordered && first <= _requestFrame && _requestFrame <= _loadedFrame
+            && _loadedFrame <= _samples[_count - 1].Frame;
+        report += FormattableString.Invariant($" profileValid={profile} firstFrame={first} requestFrame={_requestFrame} loadedFrame={_loadedFrame} callMs={call:F4} waitMs={wait:F4} worst={fromFrame}..{_samples[worst].Frame} firstGcBytes={_samples[0].Bytes} worstGcBytes={_samples[worst].Bytes}");
         foreach (var pair in phaseMax)
             report += FormattableString.Invariant($" {pair.Key}MaxMs={pair.Value:F3}");
         // ディスク待ちを次のタイトル操作に持ち込まない。
@@ -265,6 +301,7 @@ internal sealed class BubbleReturnTrace
         Debug.Log(report + " path=" + path);
         Passed = valid && max <= 1000d / 30d && p99 <= 25d;
 #endif
+        ProfileValid = profile;
     }
 }
 #endif

@@ -14,6 +14,7 @@ public sealed class UnderwaterClickController : MonoBehaviour
     [SerializeField] private Canvas _titleDisplay;
     [SerializeField] private TitleBubblePopController _bubblePopController;
     [SerializeField] private ResultManager _resultManager;
+    [SerializeField] private TitleSeaweedInteraction _seaweed;
 
     private UnderwaterClickEffect _effect;
     private RectTransform _root;
@@ -58,6 +59,7 @@ public sealed class UnderwaterClickController : MonoBehaviour
         _mouseFrame = -1;
         _wasOpen = false;
         if (_effect) _effect.Clear();
+        if (IsTitle && _seaweed) _seaweed.ClearReactions();
         if (IsTitle && _canvas && _canvas != _titleDisplay) _canvas.enabled = false;
     }
 
@@ -164,6 +166,7 @@ public sealed class UnderwaterClickController : MonoBehaviour
             ((_bubblePopController.LastPopFrame == Time.frameCount &&
               Near(point, _bubblePopController.LastPopPoint)) || _bubblePopController.IsBubbleAt(point))) return;
 
+        if (IsTitle && _seaweed) _seaweed.TryReact(camera, point, touch);
         _effect.Play(local);
     }
 

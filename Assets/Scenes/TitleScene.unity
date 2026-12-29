@@ -334,7 +334,6 @@ Transform:
   - {fileID: 1074932974}
   - {fileID: 1708042344}
   - {fileID: 220638165}
-  - {fileID: 1646257282}
   - {fileID: 125466653}
   - {fileID: 205209627}
   - {fileID: 2046457594}
@@ -405,6 +404,8 @@ MonoBehaviour:
   _amplitudeDegrees: 3.5
   _periodSeconds: 7.3
   _phaseOffsetDegrees: 0
+  _shape: {fileID: 11400000, guid: cd7b9e3607e76cdaf7cbd5e4eec54352, type: 2}
+  _reactionHeightRatio: 0.1
 --- !u!212 &125466655
 SpriteRenderer:
   serializedVersion: 3
@@ -3194,6 +3195,8 @@ MonoBehaviour:
   _amplitudeDegrees: 3.5
   _periodSeconds: 8
   _phaseOffsetDegrees: 0
+  _shape: {fileID: 11400000, guid: f4a0e41938a8df506a3ad6cd3b8ddd02, type: 2}
+  _reactionHeightRatio: 0.1
 --- !u!212 &205209629
 SpriteRenderer:
   serializedVersion: 3
@@ -3362,6 +3365,8 @@ MonoBehaviour:
   _amplitudeDegrees: 3.5
   _periodSeconds: 6.2
   _phaseOffsetDegrees: 0
+  _shape: {fileID: 11400000, guid: cd7b9e3607e76cdaf7cbd5e4eec54352, type: 2}
+  _reactionHeightRatio: 0.1
 --- !u!1 &272424191
 GameObject:
   m_ObjectHideFlags: 0
@@ -3410,6 +3415,8 @@ MonoBehaviour:
   _amplitudeDegrees: 2
   _periodSeconds: 8.8
   _phaseOffsetDegrees: 230
+  _shape: {fileID: 11400000, guid: 654e06f978f9543435144d7b9c42ff77, type: 2}
+  _reactionHeightRatio: 0.05
 --- !u!212 &272424194
 SpriteRenderer:
   serializedVersion: 3
@@ -6435,6 +6442,8 @@ MonoBehaviour:
   _amplitudeDegrees: 2
   _periodSeconds: 9.3
   _phaseOffsetDegrees: 230
+  _shape: {fileID: 11400000, guid: 654e06f978f9543435144d7b9c42ff77, type: 2}
+  _reactionHeightRatio: 0.05
 --- !u!1 &832792969
 GameObject:
   m_ObjectHideFlags: 0
@@ -17803,114 +17812,6 @@ ParticleSystem:
         m_PostInfinity: 2
         m_RotationOrder: 4
     vectorLabel1_3: W
---- !u!1 &1646257281
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1646257282}
-  - component: {fileID: 1646257284}
-  - component: {fileID: 1646257283}
-  m_Layer: 0
-  m_Name: Seaweed_CoralGreen_A (2)
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1646257282
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1646257281}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -4.179, y: -4.878, z: 0}
-  m_LocalScale: {x: 0.5, y: 0.5, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 116329325}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1646257283
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1646257281}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d4358642dba211945a6cee1a63000e59, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TitleSeaweedSway
-  _amplitudeDegrees: 3.5
-  _periodSeconds: 6.2
-  _phaseOffsetDegrees: 0
---- !u!212 &1646257284
-SpriteRenderer:
-  serializedVersion: 3
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1646257281}
-  m_Enabled: 1
-  m_CastShadows: 0
-  m_ReceiveShadows: 0
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 0
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 0
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: -50
-  m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 30cedcf331fc3814b888715dc623eba1, type: 3}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_FlipX: 0
-  m_FlipY: 0
-  m_DrawMode: 0
-  m_Size: {x: 5.081485, y: 5.94}
-  m_AdaptiveModeThreshold: 0.5
-  m_SpriteTileMode: 0
-  m_WasSpriteAssigned: 1
-  m_SpriteSortPoint: 0
-  m_BlendShapeWeights: []
 --- !u!1 &1708042343
 GameObject:
   m_ObjectHideFlags: 0
@@ -20971,6 +20872,8 @@ MonoBehaviour:
   _amplitudeDegrees: 3
   _periodSeconds: 7.3
   _phaseOffsetDegrees: 110
+  _shape: {fileID: 11400000, guid: 9e07e43eabb0050be9f11eb2ce57834f, type: 2}
+  _reactionHeightRatio: 0.1
 --- !u!1 &2083837018
 GameObject:
   m_ObjectHideFlags: 0
@@ -21557,6 +21460,7 @@ GameObject:
   - component: {fileID: 410000011}
   - component: {fileID: 410000012}
   - component: {fileID: 410000013}
+  - component: {fileID: 410000014}
   m_Layer: 5
   m_Name: EffectRoot
   m_TagString: Untagged
@@ -21628,6 +21532,61 @@ MonoBehaviour:
   _titleDisplay: {fileID: 2083837021}
   _bubblePopController: {fileID: 1762425345}
   _resultManager: {fileID: 0}
+  _seaweed: {fileID: 410000014}
+--- !u!114 &410000014
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 410000010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 169473b2ce85482b4271c533dfac6e7e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Yokero.TitleBackground::TitleSeaweedInteraction
+  _targets:
+  - renderer: {fileID: 220638166}
+    mask: {fileID: 11400000, guid: cd7b9e3607e76cdaf7cbd5e4eec54352, type: 2}
+    sway: {fileID: 220638167}
+  - renderer: {fileID: 205209629}
+    mask: {fileID: 11400000, guid: f4a0e41938a8df506a3ad6cd3b8ddd02, type: 2}
+    sway: {fileID: 205209628}
+  - renderer: {fileID: 125466655}
+    mask: {fileID: 11400000, guid: cd7b9e3607e76cdaf7cbd5e4eec54352, type: 2}
+    sway: {fileID: 125466654}
+  - renderer: {fileID: 2046457595}
+    mask: {fileID: 11400000, guid: 9e07e43eabb0050be9f11eb2ce57834f, type: 2}
+    sway: {fileID: 2046457596}
+  - renderer: {fileID: 799847065}
+    mask: {fileID: 11400000, guid: 654e06f978f9543435144d7b9c42ff77, type: 2}
+    sway: {fileID: 799847066}
+  - renderer: {fileID: 272424194}
+    mask: {fileID: 11400000, guid: 654e06f978f9543435144d7b9c42ff77, type: 2}
+    sway: {fileID: 272424193}
+  _rocks:
+  - renderer: {fileID: 977064483}
+    mask: {fileID: 11400000, guid: 3e5a0eba9afb81fabfa4ff74bc137284, type: 2}
+    sway: {fileID: 0}
+  - renderer: {fileID: 985553767}
+    mask: {fileID: 11400000, guid: 3e5a0eba9afb81fabfa4ff74bc137284, type: 2}
+    sway: {fileID: 0}
+  - renderer: {fileID: 1258148799}
+    mask: {fileID: 11400000, guid: 3e5a0eba9afb81fabfa4ff74bc137284, type: 2}
+    sway: {fileID: 0}
+  - renderer: {fileID: 1741794351}
+    mask: {fileID: 11400000, guid: b909f10e59e03f0301414737121ba48e, type: 2}
+    sway: {fileID: 0}
+  - renderer: {fileID: 1614609007}
+    mask: {fileID: 11400000, guid: 192f0eb4166f48d72526e51b0bb8f282, type: 2}
+    sway: {fileID: 0}
+  - renderer: {fileID: 756249674}
+    mask: {fileID: 11400000, guid: 192f0eb4166f48d72526e51b0bb8f282, type: 2}
+    sway: {fileID: 0}
+  _mousePadding: 6
+  _touchPadding: 12
+  _referenceHeight: 1080
+  _centerRatio: 0.03
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

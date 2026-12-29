@@ -3,7 +3,7 @@
 ## 仕様と依存関係
 
 基準は fbf4395 に第1段階からv1.2までのパッチを適用した状態、Unity 6000.6.8f1、Input System 1.20.1、Test Framework 1.8.0。追加パッケージ・音源・画像ファイルなし。
-操作できるタイトルとリザルトの背景を左クリックまたは先頭の指でタップすると、その位置に小さな反射と水の輪が出て、泡が広がりながら上昇する。長押し、ドラッグ中、解放、追加の指では発生しない。海藻・魚・岩も背景に含む。将来の固有反応は背景の再生判定より先に処理する。
+操作できるタイトルとリザルトの背景を左クリックまたは先頭の指でタップすると、その位置に小さな反射と水の輪が出て、泡が広がりながら上昇する。長押し、ドラッグ中、解放、追加の指では発生しない。魚・岩も背景に含む。タイトルでは背景演出の直前に[海藻の固有反応](SEAWEED_INTERACTION.md)を判定する。海藻への命中にかかわらず、受理した背景入力につき演出は1回。
 
 - TitleBubblePopController は従来の UI 優先・可視円優先・距離・同距離の順序を維持。マウスの空振りだけを BackgroundPressed で通知する。タッチは IsBubbleAt で判定し、命中しても通常泡の削除や音・通知を新たに行わない。
 - ResultManager.CanPlayBackgroundFeedback は Ready・フォーカス・遷移状態の読み取り専用。ランキング入り時のスキップ禁止や解放待ちは従来どおり。
@@ -25,7 +25,7 @@
 1. Unityを閉じ、作業対象と重なる変更がないことを確認する。パッチ適用後、同じUnityバージョンで開き、ConsoleとMissing Scriptを確認する。両シーンと.metaはパッチに含まれる。手作業でオブジェクトを追加しない。
 2. TitleScene の UnderwaterClickCanvas は初期無効。Screen Space - Camera、既存Canvasと同じカメラ・Scaler、Order 25、GraphicRaycasterなし。EffectRoot の Controller は専用Canvas、既存のCanvas、TittleBubbleInteraction の通常泡コントローラを参照。操作可能時だけ専用Canvasを有効にする。Frame Debuggerで通常泡0、破裂5、UI20、水の輪・反射・微細な泡25、巨大泡破裂30の実際の前後を確認する。
 3. ResultScene は既存Overlay Canvasで UnderwaterClickEffectRoot を両パネル・両ボタンの後、ResultTransitionOverlay と InputBlocker の前に置く。Controllerの Result Manager を確認。Ready時には秒数・順位・ラベル・行間・余白を含めた位置で文字の前面に演出を出す。表示要素の Raycast Target はオフ、両ボタンと InputBlocker はオン。両シーンともルートは全域ストレッチ、中央Pivot。Effect の Bubble Sprite は Assets/Art/TitleBackground/Bubbles/Bubble_1.png。
-4. MainScene、既存サウンド、海藻、ロゴ、巨大泡、遷移の設定には変更なし。背景演出のためにInput Actionを追加しない。
+4. MainScene、既存サウンド、ロゴ、巨大泡、遷移の設定には変更なし。背景演出のためにInput Actionを追加しない。
 
 ## 前面表示の差分検証
 

@@ -1875,7 +1875,6 @@ public sealed partial class ResultPresentationPlayModeTests
                 !Application.isFocused && !GetField<bool>("_hasApplicationFocus"))
             {
                 restoredFocus = true;
-                Debug.Log("ResultReady: restoring fixture focus once");
                 InvokeMethod("OnApplicationFocus", true);
             }
 
