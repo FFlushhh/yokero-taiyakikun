@@ -1,4 +1,4 @@
-// 【目的】既存の通常泡フィクスチャで、空振り・入力競合・複数指・解除待ちを検証する。
+// 【目的】既存の通常泡フィクスチャで、空振り・入力競合・複数指・解除待ち・海藻への入力伝達を検証する。
 using System;
 using System.Collections;
 using NUnit.Framework;
@@ -39,6 +39,47 @@ public sealed partial class TitleBubblePopControllerTests
         go.SetActive(true);
         TitlePlayTestUtil.Call(_input, "OnApplicationFocus", true);
         Canvas.ForceUpdateCanvases();
+    }
+
+    private void ConnectSeaweed(SeaweedFixture f)
+    {
+        var canvas = (Canvas)TitlePlayTestUtil.GetField(_input, "_canvas");
+        canvas.renderMode = RenderMode.ScreenSpaceCamera;
+        canvas.worldCamera = _camera;
+        canvas.planeDistance = 1;
+        TitlePlayTestUtil.SetField(_input, "_seaweed", f.Interaction);
+        Canvas.ForceUpdateCanvases();
+    }
+
+    [UnityTest]
+    public IEnumerator Seaweed_MousePress_OnceAndClearOnFocusLoss()
+    {
+        InstallFeedback();
+        using var f = new SeaweedFixture(this);
+        ConnectSeaweed(f);
+        yield return ProcessPress();
+        _inputFixture.Move(_testMouse.position, Center, queueEventOnly: true);
+        _inputFixture.Press(_testMouse.leftButton, queueEventOnly: true);
+        yield return ProcessPress();
+        Assert.AreEqual(-1, f.Direction);
+        Assert.AreEqual(1, Plays);
+        TitlePlayTestUtil.Call(_input, "OnApplicationFocus", false);
+        Assert.Zero(f.Direction);
+    }
+
+    [UnityTest]
+    public IEnumerator Seaweed_MissingMask_StillPlaysBackground()
+    {
+        InstallFeedback();
+        using var f = new SeaweedFixture(this);
+        ConnectSeaweed(f);
+        f.Leaf.GetComponent<SpriteRenderer>().sprite = null;
+        yield return ProcessPress();
+        LogAssert.Expect(LogType.Warning, "海藻または岩の判定設定を確認してください。");
+        Click(Vector3.zero);
+        TitlePlayTestUtil.Call(_input, "LateUpdate");
+        Assert.Zero(f.Direction);
+        Assert.AreEqual(1, Plays);
     }
 
     [UnityTest]
@@ -106,22 +147,27 @@ public sealed partial class TitleBubblePopControllerTests
     public IEnumerator Background_FirstContactOnly_UntilAllFingersReleased()
     {
         InstallFeedback();
+        using var f = new SeaweedFixture(this);
+        ConnectSeaweed(f);
         InputSystem.AddDevice<Touchscreen>();
         yield return ProcessPress();
         _inputFixture.BeginTouch(1, Center, queueEventOnly: true);
         _inputFixture.BeginTouch(2, Center + Vector2.right * 10, queueEventOnly: true);
         yield return ProcessPress();
+        Assert.AreEqual(-1, f.Direction);
         Assert.AreEqual(1, Plays);
         _inputFixture.EndTouch(1, Center, queueEventOnly: true);
         yield return ProcessPress();
         _inputFixture.BeginTouch(3, Center, queueEventOnly: true);
         yield return ProcessPress();
+        Assert.AreEqual(-1, f.Direction);
         Assert.AreEqual(1, Plays);
         _inputFixture.EndTouch(2, Center, queueEventOnly: true);
         _inputFixture.EndTouch(3, Center, queueEventOnly: true);
         yield return ProcessPress();
         _inputFixture.BeginTouch(4, Center, queueEventOnly: true);
         yield return ProcessPress();
+        Assert.AreEqual(1, f.Direction);
         Assert.AreEqual(2, Plays);
     }
 
@@ -129,11 +175,14 @@ public sealed partial class TitleBubblePopControllerTests
     public IEnumerator Background_TouchOnBubble_ExcludesWithoutPopping()
     {
         InstallFeedback();
+        using var f = new SeaweedFixture(this);
+        ConnectSeaweed(f);
         InputSystem.AddDevice<Touchscreen>();
         yield return ProcessPress();
         Emit(Vector3.zero);
         _inputFixture.BeginTouch(1, Center, queueEventOnly: true);
         yield return ProcessPress();
+        Assert.Zero(f.Direction);
         Assert.AreEqual(0, Plays);
         Assert.AreEqual(0, _eventCount);
         Assert.AreEqual(1, _particles.particleCount);
@@ -143,6 +192,8 @@ public sealed partial class TitleBubblePopControllerTests
     public IEnumerator Background_ConcurrentMouseAndTouch_ProduceOnlyOneReaction()
     {
         InstallFeedback();
+        using var f = new SeaweedFixture(this);
+        ConnectSeaweed(f);
         InputSystem.AddDevice<Touchscreen>();
         yield return ProcessPress();
         for (int i = 1; i <= 2; i++)
@@ -152,6 +203,7 @@ public sealed partial class TitleBubblePopControllerTests
             _inputFixture.Press(_testMouse.leftButton, queueEventOnly: true);
             _inputFixture.BeginTouch(i, Center, queueEventOnly: true);
             yield return ProcessPress();
+            Assert.AreEqual(-1, f.Direction);
             Assert.AreEqual(1, Plays);
             Assert.AreEqual(i - 1, _eventCount);
             _inputFixture.EndTouch(i, Center, queueEventOnly: true);
@@ -164,6 +216,8 @@ public sealed partial class TitleBubblePopControllerTests
     public IEnumerator Background_TouchBlockedByUiAndFocusLoss_DoesNotCarryOver()
     {
         InstallFeedback();
+        using var f = new SeaweedFixture(this);
+        ConnectSeaweed(f);
         InputSystem.AddDevice<Touchscreen>();
         var blocker = Make("Blocker").AddComponent<Canvas>();
         blocker.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -177,17 +231,20 @@ public sealed partial class TitleBubblePopControllerTests
         yield return ProcessPress();
         _inputFixture.BeginTouch(1, Center, queueEventOnly: true);
         yield return ProcessPress();
+        Assert.Zero(f.Direction);
         Assert.AreEqual(0, Plays);
         blocker.gameObject.SetActive(false);
         TitlePlayTestUtil.Call(_input, "OnApplicationFocus", false);
         yield return ProcessPress();
         TitlePlayTestUtil.Call(_input, "OnApplicationFocus", true);
         yield return ProcessPress();
+        Assert.Zero(f.Direction);
         Assert.AreEqual(0, Plays);
         _inputFixture.EndTouch(1, Center, queueEventOnly: true);
         yield return ProcessPress();
         _inputFixture.BeginTouch(2, Center, queueEventOnly: true);
         yield return ProcessPress();
+        Assert.AreEqual(-1, f.Direction);
         Assert.AreEqual(1, Plays);
     }
 
