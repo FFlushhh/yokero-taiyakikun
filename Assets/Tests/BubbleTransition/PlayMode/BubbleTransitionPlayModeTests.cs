@@ -1,6 +1,7 @@
 /*
  * 【テスト対象】TitleManager、ResultManager、BubbleSceneTransition、通常泡の入力
  * 【目的】初回表示と復帰の重複、入力の持ち越し、遮蔽漏れ、カメラの引き継ぎ、破棄漏れを検出する。
+ * Profiler用の単独記録では読み込み時刻とシーンの後始末を検証する。
  * 【テスト方式】Play Mode / UnityTest / 仮想マウス・実シーン
  * シーンを単独ロードするため、編集中のシーンを保存してから実行する。
  * 泡の見た目、音、GPU負荷、実際のクリック位置は手動確認
@@ -266,16 +267,24 @@ public sealed class BubbleTransitionPlayModeTests
     [UnityTest, Explicit]
     public IEnumerator Trace_D_FullReturn() => CompareReturn('D');
 
-    private IEnumerator CompareReturn(char mode)
+    // Profiler記録は負荷を伴うため、既存の性能試験とは別に単独で取得する。
+    [UnityTest, Explicit]
+    public IEnumerator Profile_C_LoadOnly() => CompareReturn('C', true);
+
+    [UnityTest, Explicit]
+    public IEnumerator Profile_D_FullReturn() => CompareReturn('D', true);
+
+    private IEnumerator CompareReturn(char mode, bool profile = false)
     {
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
         Type trace = Type.GetType("BubbleReturnTrace, Assembly-CSharp", true);
-        MethodInfo start = trace.GetMethod("StartTest", flags);
+        MethodInfo start = trace.GetMethod(profile ? "StartProfile" : "StartTest", flags);
         var busy = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>),
             trace.GetProperty("Busy", flags).GetGetMethod(true));
         var priority = Application.backgroundLoadingPriority;
         int failures = 0;
-        for (int trial = 1; trial <= 3; trial++)
+        int trials = profile ? 1 : 3;
+        for (int trial = 1; trial <= trials; trial++)
         {
             yield return SceneManager.LoadSceneAsync("ResultScene");
             Component result = FindManager("ResultManager");
@@ -296,7 +305,12 @@ public sealed class BubbleTransitionPlayModeTests
             Assert.That(SceneManager.GetActiveScene().name,
                 Is.EqualTo(mode == 'D' ? "TitleScene" : "ResultScene"));
             Assert.That(SceneManager.GetSceneByName("TitleScene").isLoaded, Is.EqualTo(mode == 'D'));
-            if (!(bool)trace.GetProperty("Passed", flags).GetValue(null)) failures++;
+            if (profile)
+            {
+                Assert.IsTrue((bool)trace.GetProperty("ProfileValid", flags).GetValue(null),
+                    "読み込み時刻・フレーム順・記録結果を確認してください。");
+            }
+            else if (!(bool)trace.GetProperty("Passed", flags).GetValue(null)) failures++;
         }
         Assert.That(failures, Is.Zero, "診断の無効または性能超過。各回のBubbleTraceを確認してください。");
     }

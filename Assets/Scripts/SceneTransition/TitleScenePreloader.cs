@@ -8,6 +8,8 @@ using Unity.Profiling;
 internal static class TitleScenePreloader
 {
     private static readonly ProfilerMarker Prepare = new ProfilerMarker("BubbleTransition.PrepareTitle");
+    // C（読み込みのみ）とD（通常復帰）に共通する同期呼び出しの範囲。
+    private static readonly ProfilerMarker LoadCall = new ProfilerMarker("BubbleTransition.LoadSceneAsync");
     private static AsyncOperation _operation;
     internal static TitleManager Prepared { get; private set; }
     internal static bool Pending => _operation != null;
@@ -28,7 +30,8 @@ internal static class TitleScenePreloader
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             BubbleReturnTrace.Request();
 #endif
-            _operation = SceneManager.LoadSceneAsync("TitleScene", LoadSceneMode.Additive);
+            using (LoadCall.Auto())
+                _operation = SceneManager.LoadSceneAsync("TitleScene", LoadSceneMode.Additive);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             BubbleReturnTrace.Observe(_operation);
 #endif

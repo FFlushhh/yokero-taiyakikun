@@ -47,3 +47,25 @@ PlayModeのReturn_FrameIntervalsAt60HzはExplicit指定。60Hzの対象環境で
 - Editor再生とWindowsビルドのプロセス起動をそれぞれ3回録画。初回のゲーム映像が全面遮蔽で、ロゴが一瞬先に出ず、泡が上がりながら1.20秒を基本に開くこと。通常復帰では初回演出が再生されないこと。初回が映らない場合は起動直後のProfilerとGameビュー表示時刻を比較。カバーのアルファ値を調べる自動テストだけでは表示確認にならない。
 - 復帰を10回確認。最初の泡は毎回ボタン位置にあり、後続の配置は変化する。先行泡を追い越す動き、ロゴ中央が読みやすくなること、反射が強く点滅しないこと、画面端での泡の出戻りや水面境界の分離がないこと。待機3秒と10秒も試す。通常テストはEditModeとPlayModeを個別実行後、各モードで全件実行。失敗0、既知の無効テストとExplicitは別記。
 - Return_FrameIntervalsAt60Hz を60Hz対象機で初回と連続10回に分けて記録。各回とも最大1/30秒以下かつp99が25ms以下。59件ではp99は最大値になる。worstは最大間隔の両端のUnityフレーム番号、firstは入力、coveredは遮蔽進捗1到達、presentは表示移管開始、drainedは退出完了。over25は25ms超、atLeast50は50ms以上の件数。境界をまたぐ場合はProfilerの前後フレームと突き合わせる。単一処理の所要時間とは断定しない。測定条件とXMLを残す。
+
+## タイトル復帰のProfiler診断（Editor、単独実行）
+
+編集シーンを保存。Window > Analysis > Profiler の対象を Play Mode にし、
+CPU Usage の Timeline を記録する。Deep Profile と Call Stacks は最初はオフ。
+履歴は開始区間が残る長さにする。Test Runner の PlayMode で BubbleTransitionPlayModeTests の
+Profile_C_LoadOnly（読み込み）と Profile_D_FullReturn（通常復帰）を順に各1回 Run Selected。
+各回の終了直後に記録を止め、Profilerの記録を別名で保存してから次を記録する。
+Consoleのpathにある Profile_Bubble_C または Profile_Bubble_D のtxtとcsvを同じ組で保存する。
+必要なら GC.Alloc の Call Stacks だけ有効にして別記録を取る。設定を元に戻す。
+テストはProfilerの録画操作をしない。profileValid=True は時刻順と遷移の成立を表し、
+Profiler記録の有無や速度の合格を示さない。通常のTraceとReturnの性能判定は記録を止めて行う。
+
+- firstFrame / requestFrame / loadedFrame / worst はゲームのフレーム番号。
+  Profilerの表示番号との一致を仮定せず、BubbleTransition.LoadSceneAsync を起点にCSVと照合。
+- callMs は要求直前からAPI復帰直後まで（計測処理を含む）。waitMs はその後の完了通知までの経過時間。
+  両方とも単独のデシリアライズ時間ではない。firstGcBytes / worstGcBytes は区間末の
+  GC Allocated In Frame の最終値。-1は欠測。GCの停止時間・割り当て元はTimelineで別途確認する。
+- 開始区間と最大区間で Main Thread、ロード用スレッド、EditorLoop、GC、描画待ちを比較。
+  Seaweed.BuildStrip 内の Seaweed.VerticalRange は可視範囲の検索であり、配列読み込みを含まない。
+  親子の時間を合算しない。配列の読み込み元が見えない場合は未特定とし、容量だけで原因を決めない。
+- Editor固有負荷の切り分けには同じ端末でDevelopment Buildの通常復帰も記録し、同じマーカーを比較する。

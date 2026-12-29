@@ -1,6 +1,7 @@
 /*
  * 【テスト対象】泡トランジションの共通設定、タイトル・リザルトのシーン参照
  * 【目的】既存泡素材の参照、前景と遠景の差、演出時間とシーン配線を検証する。
+ * 復帰診断の時刻順と欠測判定も検証する。
  * 【テスト方式】Edit Mode / NUnit / 保存済みアセット・シーン
  */
 using System;
@@ -16,6 +17,21 @@ using Object = UnityEngine.Object;
 
 public sealed class BubbleTransitionConfigurationTests
 {
+    [TestCase(0d, 0d, 0d, true)]
+    [TestCase(1d, 2d, 30d, true)]
+    [TestCase(-1d, 2d, 30d, false)]
+    [TestCase(2d, 1d, 30d, false)]
+    [TestCase(1d, 3d, 2d, false)]
+    [TestCase(1d, double.NaN, 3d, false)]
+    [TestCase(1d, 2d, double.PositiveInfinity, false)]
+    public void Profile_LoadTimestamps_RejectMissingOrReversed(double start, double end, double loaded, bool expected)
+    {
+        var trace = Type.GetType("BubbleReturnTrace, Assembly-CSharp", true);
+        var method = trace.GetMethod("Ordered", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.NotNull(method);
+        Assert.AreEqual(expected, method.Invoke(null, new object[] { start, end, loaded }));
+    }
+
     private const string SettingsPath = "Assets/Prefabs/Transitions/BubbleTransitionSettings.asset";
     private const string BubblesPath = "Assets/Art/TitleBackground/Bubbles/";
 
