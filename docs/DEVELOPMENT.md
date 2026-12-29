@@ -63,6 +63,7 @@ Unity Editorで`Assets/Scenes/TitleScene.unity`を開き、Playボタンから�
 - タイトル画面のオブジェクト設定
 - タイトルロゴのインタラクション
 - 泡の破壊処理と隠し演出
+- [海藻の操作と判定マスクの更新・検証](SEAWEED_INTERACTION.md)。素材変更時は Unity の `Tools > Yokero > Title Background > Rebuild Seaweed Hit Masks` で再生成し、7素材の照合テストを実行します。
 - [水中背景のクリック・タッチ演出と検証手順](UNDERWATER_CLICK_FEEDBACK.md)
 - [通常泡の破裂演出・テストと合格基準](NORMAL_BUBBLE_POP.md)
 - タイトル画面の各種エフェクト
