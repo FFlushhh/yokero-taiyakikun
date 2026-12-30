@@ -321,6 +321,39 @@ public sealed class EnemyContactTests
     }
 
     [UnityTest]
+    public IEnumerator FastEntry_FirstFrameStopsAtEdge_ThenSweepsToPlayer()
+    {
+        yield return Load();
+        var view = Camera.main;
+        float right = view.ViewportToWorldPoint(new Vector3(1f, 0.5f, 10f)).x;
+        var fish = Object.Instantiate(SwimTest.Prefab(false),
+            new Vector3(right + 0.5f, 0f), Quaternion.identity);
+        var motion = fish.GetComponent("EnemyController");
+        var poly = fish.GetComponent<PolygonCollider2D>();
+        SwimTest.Call(motion, "BeginEntry", view, false, 0);
+
+        // 1フレームで画面中央を通り越す速度を与える。
+        SwimTest.Call(motion, "InitializeSettings", 2f * right / Time.deltaTime,
+            0f, 0f, 0f, _player.transform, Vector3.left);
+        SwimTest.Call(motion, "Update");
+        Assert.IsFalse(poly.enabled);
+        Assert.That(fish.transform.position.x, Is.GreaterThan(right));
+        Assert.IsFalse(SwimTest.Read<bool>(_manager, "_hitPending"));
+
+        float deadline = Time.realtimeSinceStartup + 3f;
+        while (motion && ((Behaviour)motion).enabled)
+        {
+            Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline));
+            yield return null;
+        }
+        Assert.IsTrue(fish != null);
+        Physics2D.SyncTransforms();
+        Assert.That(_player.Distance(poly).distance, Is.InRange(-0.00001f, 0.001f));
+        Assert.IsTrue(SwimTest.Read<bool>(_manager, "_hitPending") ||
+            SwimTest.Read<bool>(_manager, "_gameOver"));
+    }
+
+    [UnityTest]
     public IEnumerator StationaryPlayer_FirstEnabledStepEndsGameOnce()
     {
         yield return Load();
@@ -332,8 +365,11 @@ public sealed class EnemyContactTests
         Physics2D.simulationMode = SimulationMode2D.Script;
         SwimTest.Call(motion, "BeginEntry", view, true, 3);
         Vector3 offset = fish.transform.TransformVector(new Vector3(-313, -31.5f) / 1548.8968f);
-        // プレイヤー中心は画面端から2%。画面比が違っても口先と確実に重なる高さを使う。
-        Vector3 player = view.ViewportToWorldPoint(new Vector3(0.98f, 0.5f, 10f));
+        // 実際のマウス移動限界に自機を置き、画面外の敵に触れないことを確認。
+        var edge = (Vector2)SwimTest.Call(_control, "GetClampedScreenPosition",
+            new Vector2(view.pixelRect.xMax, view.pixelRect.center.y));
+        Vector3 player = view.ScreenToWorldPoint(new Vector3(edge.x, edge.y, 10f));
+        SwimTest.Call(motion, "InitializeSettings", 0f, 0f, 0f, 0f, null, null);
         player.z = 0;
         _player.transform.position = player;
         fish.transform.position = new Vector3(right + 0.01f, player.y) - offset;
@@ -342,6 +378,15 @@ public sealed class EnemyContactTests
         Physics2D.Simulate(Time.fixedDeltaTime);
         Assert.That(poly.enabled, Is.False);
         Assert.That(SwimTest.Read<bool>(_manager, "_gameOver"), Is.False);
+        fish.transform.position = new Vector3(right - 0.04f, player.y) - offset;
+        SwimTest.Call(motion, "TryEnableHitbox");
+        Assert.IsFalse(poly.enabled);
+        yield return null;
+        yield return null;
+        Physics2D.SyncTransforms();
+        Assert.IsTrue(poly.enabled);
+        Assert.That(_player.Distance(poly).distance, Is.GreaterThan(0f));
+        Assert.IsFalse(SwimTest.Read<bool>(_manager, "_hitPending"));
         fish.transform.position = player - offset - Vector3.right * 0.1f;
         SwimTest.Call(motion, "TryEnableHitbox");
         Physics2D.SyncTransforms();

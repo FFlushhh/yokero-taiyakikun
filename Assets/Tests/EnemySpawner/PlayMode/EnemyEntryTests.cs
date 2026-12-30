@@ -22,7 +22,7 @@ public sealed class EnemyEntryTests
         _scale = Time.timeScale;
         Time.timeScale = 1f;
         _view = new GameObject("Entry camera").AddComponent<Camera>();
-        _view.enabled = false;
+        _view.enabled = !Application.isBatchMode;
         _view.orthographic = true;
         _view.aspect = 16f / 9f;
         _view.orthographicSize = 5f;
@@ -36,9 +36,13 @@ public sealed class EnemyEntryTests
         Object.DestroyImmediate(_view.gameObject);
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void Gate_IsOneWayAndBlocksCast(bool large)
+    [UnityTest]
+    public IEnumerator NormalEntry_BlocksCastUntilRendered() => CheckEntry(false);
+
+    [UnityTest]
+    public IEnumerator LargeEntry_BlocksCastUntilRendered() => CheckEntry(true);
+
+    private IEnumerator CheckEntry(bool large)
     {
         const float right = 80f / 9;
         Vector3 nose = large ? new Vector3(-313, -31.5f) / 1548.8968f :
@@ -56,6 +60,7 @@ public sealed class EnemyEntryTests
                 try
                 {
                     var motion = fish.GetComponent("EnemyController");
+                    SwimTest.Call(motion, "InitializeSettings", 0f, 0f, 0f, 0f, null, null);
                     var polygon = fish.GetComponent<PolygonCollider2D>();
                     SwimTest.Call(motion, "BeginEntry", _view, large, phase);
                     Assert.That(polygon.enabled, Is.False);
@@ -65,6 +70,13 @@ public sealed class EnemyEntryTests
                     {
                         fish.transform.position = new Vector3(right - inset / 108f, y) - offset;
                         SwimTest.Call(motion, "TryEnableHitbox");
+                        if (inset == 2.01f)
+                        {
+                            Assert.IsFalse(polygon.enabled);
+                            Assert.IsFalse(PlayerPathCollision2D.HitsEnemy(probe, Vector2.right * 2, results));
+                            yield return null;
+                            yield return null;
+                        }
                         bool expected = inset != 1.99f;
                         Assert.That(polygon.enabled, Is.EqualTo(expected));
                         Assert.That(PlayerPathCollision2D.HitsEnemy(probe, Vector2.right * 2, results),

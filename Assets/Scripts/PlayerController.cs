@@ -59,6 +59,7 @@ public class PlayerController : MonoBehaviour
     private Vector2 _directionAnchorScreen;
     private Vector2 _filteredVelocity;
     private Vector2 _lastMovement;
+    private float _rightExtent;
 
     private float _currentAngle;
     private float _targetAngle;
@@ -110,6 +111,13 @@ public class PlayerController : MonoBehaviour
         }
 
         _visualTransform = _visualSpriteRenderer.transform;
+
+        // 右端では敵の初回描画領域を確保する。回転中も移動限界を一定にする。
+        Physics2D.SyncTransforms();
+        _rightExtent = _collisionCollider.bounds.max.x - transform.position.x;
+        if (_visualSpriteRenderer.sprite)
+            _rightExtent = Mathf.Max(_rightExtent,
+                _visualSpriteRenderer.sprite.bounds.extents.x * Mathf.Abs(_visualTransform.lossyScale.x));
 
         // 以後、回転はVisualのみに適用する。
         _currentAngle = _visualTransform.localEulerAngles.z;
@@ -196,12 +204,14 @@ public class PlayerController : MonoBehaviour
 
         float marginX = rect.width * _edgeMarginViewport;
         float marginY = rect.height * _edgeMarginViewport;
+        float rightMargin = Mathf.Max(marginX,
+            _rightExtent * rect.width / (2f * _mainCamera.orthographicSize * _mainCamera.aspect));
 
         return new Vector2(
             Mathf.Clamp(
                 screenPosition.x,
                 rect.xMin + marginX,
-                rect.xMax - marginX),
+                rect.xMax - rightMargin),
 
             Mathf.Clamp(
                 screenPosition.y,
