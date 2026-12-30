@@ -120,3 +120,7 @@ Unity Editorで`Assets/Scenes/TitleScene.unity`を開き、Playボタンから�
 ## 敵の遊泳と判定
 
 [通常敵・巨大敵の設定、Editor検査、EditMode・PlayModeと実機検証](ENEMY_SWIM_AND_HITBOX.md)を参照してください。
+
+## タイトル画面の魚影
+
+[魚影の設定・判定マスク再生成・検証](FISH_INTERACTION.md)を参照してください。
