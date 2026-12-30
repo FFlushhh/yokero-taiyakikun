@@ -190,6 +190,11 @@ public sealed partial class ResultPresentationPlayModeTests
                     SceneManager.SetActiveScene(cleanupScene);
                 }
 
+                // 解放開始後に ShowResultButtons が遷移オブジェクトを作らないよう、
+                // ResultManager.OnDisable で先に表示処理をキャンセルする。
+                if (_resultManager != null && _resultManager.gameObject.scene == resultScene)
+                    ((Behaviour)_resultManager).enabled = false;
+
                 AsyncOperation operation =
                     SceneManager.UnloadSceneAsync(resultScene);
 
@@ -1013,10 +1018,8 @@ public sealed partial class ResultPresentationPlayModeTests
             quietDuration +
             2f;
 
-        yield return WaitUntilCondition(
-            () => GetState() == ReadyState,
-            $"Time.timeScale={timeScale}で表示が完了しません。",
-            timeout);
+        // 通常の Ready 待機と同じフォーカス条件で、従来の時間上限を検査する。
+        yield return WaitForReady(timeout, $"Time.timeScale={timeScale}で表示が完了しません。");
 
         AssertInputUnlocked();
     }
@@ -1860,11 +1863,11 @@ public sealed partial class ResultPresentationPlayModeTests
             Is.True);
     }
 
-    private IEnumerator WaitForReady()
+    private IEnumerator WaitForReady(
+        float timeoutSeconds = TimeoutSeconds,
+        string errorMessage = "リザルト画面が操作可能状態になりませんでした。")
     {
-        double deadline =
-            Time.realtimeSinceStartupAsDouble +
-            TimeoutSeconds;
+        double deadline = Time.realtimeSinceStartupAsDouble + timeoutSeconds;
 
         bool restoredFocus = false;
         while (GetState() != ReadyState)
@@ -1881,7 +1884,7 @@ public sealed partial class ResultPresentationPlayModeTests
             if (Time.realtimeSinceStartupAsDouble >= deadline)
             {
                 Assert.Fail(
-                    "リザルト画面が操作可能状態になりませんでした。\n" +
+                    errorMessage + "\n" +
                     BuildInputDiagnostics());
             }
 
