@@ -59,6 +59,12 @@ public sealed class LargeEnemyConfigurationTests
             Assert.That(settings.FindProperty("largeStartTime").floatValue, Is.EqualTo(46f));
             Assert.That(settings.FindProperty("largeSpawnInterval").floatValue, Is.EqualTo(5f));
 
+            Assert.That(settings.FindProperty("largeBaseSpeed").floatValue, Is.EqualTo(9f));
+            var normal = settings.FindProperty("enemyPrefab").objectReferenceValue as GameObject;
+            Assert.That(AssetDatabase.GetAssetPath(normal), Is.EqualTo("Assets/Prefabs/Enemy.prefab"));
+            Assert.That(normal.activeSelf, Is.True);
+            Assert.That(normal.GetComponent("EnemyController"), Is.Not.Null);
+
             var prefab = settings.FindProperty("largeEnemyPrefab").objectReferenceValue as GameObject;
             Assert.That(AssetDatabase.GetAssetPath(prefab),
                 Is.EqualTo("Assets/Prefabs/LargeEnemyReverse.prefab"));
