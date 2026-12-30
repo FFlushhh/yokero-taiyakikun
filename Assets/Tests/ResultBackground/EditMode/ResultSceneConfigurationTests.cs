@@ -503,6 +503,50 @@ public sealed class ResultSceneConfigurationTests
     }
 
     [Test]
+    public void ResultColumns_AlignHeadingsValuesAndButtonsSymmetrically()
+    {
+        var record = (TMP_Text)GetField("_survivalTimeText");
+        var ranking = (TMP_Text)GetField("_rankingText");
+        var retry = (Button)GetField("_retryButton");
+        var title = (Button)GetField("_backToTitleButton");
+        var canvas = (RectTransform)record.GetComponentInParent<Canvas>().transform;
+
+        Vector2 Center(RectTransform rect) =>
+            (Vector2)canvas.InverseTransformPoint(rect.TransformPoint(rect.rect.center))
+            - canvas.rect.center;
+
+        Vector2 left = Center(FindUniqueObject("SurvivalTimeLabel").GetComponent<RectTransform>());
+        Vector2 right = Center(FindUniqueObject("RankingLabel").GetComponent<RectTransform>());
+        Vector2 retryCenter = Center((RectTransform)retry.transform);
+        Vector2 titleCenter = Center((RectTransform)title.transform);
+
+        Assert.That(left.x, Is.LessThan(0f));
+        Assert.That(right.x, Is.EqualTo(-left.x).Within(0.01f));
+        Assert.That(Center(record.rectTransform).x, Is.EqualTo(left.x).Within(0.01f));
+        Assert.That(retryCenter.x, Is.EqualTo(left.x).Within(0.01f));
+        Assert.That(titleCenter.x, Is.EqualTo(right.x).Within(0.01f));
+        Assert.That(retryCenter.y, Is.EqualTo(titleCenter.y).Within(0.01f));
+
+        Assert.That(record.verticalAlignment, Is.EqualTo(VerticalAlignmentOptions.Middle));
+        Assert.That(ranking.verticalAlignment, Is.EqualTo(VerticalAlignmentOptions.Middle));
+        Assert.That(Center(record.rectTransform).y,
+            Is.EqualTo(Center(ranking.rectTransform).y).Within(0.01f));
+    }
+
+    [Test]
+    public void ResultButtons_HaveMatchingSizeAndPreserveSpriteAspect()
+    {
+        var retry = ((Button)GetField("_retryButton")).image;
+        var title = ((Button)GetField("_backToTitleButton")).image;
+
+        Assert.That(retry.preserveAspect, Is.True);
+        Assert.That(title.preserveAspect, Is.True);
+        Assert.That(retry.rectTransform.rect.size, Is.EqualTo(title.rectTransform.rect.size));
+        Assert.That(retry.rectTransform.localScale, Is.EqualTo(Vector3.one));
+        Assert.That(title.rectTransform.localScale, Is.EqualTo(Vector3.one));
+    }
+
+    [Test]
     public void ResultHeadings_HaveMatchingHeightAndStyle()
     {
         TMP_Text record = FindUniqueObject("SurvivalTimeLabel")
