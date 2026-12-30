@@ -116,3 +116,7 @@ Unity Editorで`Assets/Scenes/TitleScene.unity`を開き、Playボタンから�
 - `Assets`、`Packages`、`ProjectSettings`の変更をコミットする際は、意図しない差分が含まれていないことを確認してください。
 - スクリプトやSceneを変更した場合は、関連する自動テストと手動テストを実施してください。
 - ブランチ、コミット、Pull Requestの運用については[CONTRIBUTING.md](../CONTRIBUTING.md)に従ってください。
+
+## 敵の遊泳と判定
+
+[通常敵・巨大敵の設定、Editor検査、EditMode・PlayModeと実機検証](ENEMY_SWIM_AND_HITBOX.md)を参照してください。

@@ -124,6 +124,70 @@ public sealed class LargeEnemySpawnTests
         Assert.That(Read("_spawnTimer"), Is.EqualTo(2f));
     }
 
+#if UNITY_EDITOR
+    [Test]
+    public void MissingPlayer_DoesNotLeaveAnUninitializedLargeEnemy()
+    {
+        Set(_spawner, "player", null);
+        UnityEngine.TestTools.LogAssert.Expect(LogType.Warning, "SpawnLargeEnemy: Player が見つかりません。");
+        SwimTest.Call(_spawner, "SpawnLargeEnemy");
+        Assert.That(Count("Large"), Is.Zero);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ProductionSpawn_PreservesGameplayRandomAndAim(bool large)
+    {
+        var camera = _host.GetComponent<Camera>();
+        camera.orthographic = true;
+        camera.orthographicSize = 5f;
+        camera.aspect = 16f / 9f;
+        var prefab = SwimTest.Prefab(large);
+        Set(_spawner, large ? "largeEnemyPrefab" : "enemyPrefab", prefab);
+        var phases = new System.Random(1701);
+        Random.InitState(621);
+        for (int i = 0; i < 8; i++)
+        {
+            var saved = Random.state;
+            float y = Random.Range(-4.5f, 4.5f);
+            float speed = large ? 9f : 2.5f * Random.Range(0.9f, 1.1f);
+            float next = Random.value;
+            Random.state = saved;
+            var existing = _host.scene.GetRootGameObjects();
+            if (large) SwimTest.Call(_spawner, "SpawnLargeEnemy");
+            else SwimTest.Call(_spawner, "SpawnEnemy", 0.5f);
+            var fish = _host.scene.GetRootGameObjects().Except(existing)
+                .Single(go => go.GetComponent("EnemyController") != null);
+            try
+            {
+                Assert.That(Random.value, Is.EqualTo(next));
+                Assert.That(fish.transform.position.x,
+                    Is.EqualTo(5f * camera.aspect + (large ? 1.55f : 0.5f)).Within(0.0001f));
+                Assert.That(fish.transform.position.y, Is.EqualTo(y).Within(0.0001f));
+                var motion = fish.GetComponent("EnemyController");
+                Assert.That(SwimTest.Read<float>(motion, "baseSpeed"), Is.EqualTo(speed).Within(0.0001f));
+                Assert.That(SwimTest.Read<float>(motion, "speedGrowth"), Is.EqualTo(large ? 0f : 0.15f));
+                Assert.That(fish.GetComponent<SpriteRenderer>().sprite.name,
+                    Does.EndWith("_0" + phases.Next(8)));
+                Assert.That(fish.GetComponent<PolygonCollider2D>().enabled, Is.False);
+                if (!large) continue;
+                Vector3 start = fish.transform.position;
+                Vector3 aim = -start.normalized;
+                Assert.That(Vector3.Distance(-fish.transform.right, aim), Is.LessThan(0.0001f));
+                _host.transform.position = Vector3.up;
+                SwimTest.Call(motion, "Update");
+                Assert.That(fish.transform.position, Is.EqualTo(start));
+                Assert.That(SwimTest.Read<Vector3>(motion, "FixedDirection"), Is.EqualTo(aim));
+            }
+            finally
+            {
+                _host.transform.position = Vector3.zero;
+                Object.DestroyImmediate(fish);
+            }
+        }
+    }
+#endif
+
     private void Tick(float elapsed, float cooldown)
     {
         // Update内の加算後に判定したい時刻を指定する。

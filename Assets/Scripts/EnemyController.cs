@@ -25,17 +25,71 @@ public class EnemyController : MonoBehaviour
     private float _initialY;    // 初期Y座標（上下移動制御に使う場合に利用可）
     private SpriteRenderer _sr; // スプライトレンダラ（画面外判定の精度向上用）
 
+    private EnemySwimVisual _swim;
+    private PolygonCollider2D _pendingHitbox;
+    private Vector3 _entryPoint;
+    private int _stationaryFrame = -1;
+
+    private void Awake()
+    {
+        _swim = GetComponent<EnemySwimVisual>();
+        _sr = GetComponent<SpriteRenderer>();
+    }
+
+    private void OnDisable()
+    {
+        if (_swim) _swim.SetPaused(true);
+    }
+
+    private void OnEnable()
+    {
+        if (_swim) _swim.SetPaused(false);
+    }
+
+    internal void BeginEntry(Camera view, bool large, int phase)
+    {
+        if (large) _stationaryFrame = Time.frameCount;
+        if (!_swim) return;
+        if (_swim.IsLarge != large || !_swim.Hitbox || !_sr || !_sr.sprite)
+        {
+            Debug.LogError("敵の種類または遊泳用の参照が不正です。", this);
+            return;
+        }
+
+        _mainCamera = view;
+        _pendingHitbox = _swim.Hitbox;
+        _pendingHitbox.enabled = false;
+        // 原画左上から測った口先・吻芯を、中央ピボットのローカル座標に直す。
+        Vector3 nose = large ? new Vector3(-313f, -31.5f) : new Vector3(-132f, -20f);
+        _entryPoint = nose / _sr.sprite.pixelsPerUnit;
+        _swim.SetPaused(!isActiveAndEnabled);
+        _swim.Begin(phase);
+        TryEnableHitbox();
+    }
+
+    private void TryEnableHitbox()
+    {
+        if (!_pendingHitbox || !_mainCamera) return;
+        Vector3 point = _mainCamera.WorldToViewportPoint(transform.TransformPoint(_entryPoint));
+        if (point.z > 0f && point.x >= 0f && point.x <= 1f - 2f / 1920f &&
+            point.y >= 0f && point.y <= 1f)
+        {
+            _pendingHitbox.enabled = true;
+            _pendingHitbox = null;
+        }
+    }
+
     private void Start()
     {
-        _mainCamera = Camera.main;
+        if (!_mainCamera) _mainCamera = Camera.main;
         _initialY = transform.position.y;
         _spawnTime = Time.time;
-
-        _sr = GetComponent<SpriteRenderer>();
     }
 
     private void Update()
     {
+        if (_stationaryFrame == Time.frameCount) return;
+
         Vector3 direction = Vector3.left; // 基本は左方向
 
         if (FixedDirection.HasValue)
@@ -59,6 +113,7 @@ public class EnemyController : MonoBehaviour
         // 経過時間に応じて加速
         float elapsed = Time.time - _spawnTime;
         float currentSpeed = baseSpeed + elapsed * speedGrowth;
+        if (_swim) _swim.SetSpeed(currentSpeed);
         transform.position += direction * currentSpeed * Time.deltaTime;
 
         // --- 移動方向に合わせた回転（左向き素材共通） ---
@@ -70,6 +125,7 @@ public class EnemyController : MonoBehaviour
         if (_mainCamera == null)
             return;
 
+        TryEnableHitbox();
         Vector3 min = _mainCamera.ViewportToWorldPoint(new Vector3(0, 0, 0));
         float margin = transform.localScale.y / 2f;
         if (_sr != null)
@@ -87,6 +143,7 @@ public class EnemyController : MonoBehaviour
     public void InitializeSettings(float initialSpeed, float growth, float maxCurveValue, float minCurveValue, Transform player, Vector3? fixedDir = null)
     {
         baseSpeed = initialSpeed;
+        if (_swim) _swim.SetSpeed(initialSpeed);
         speedGrowth = growth;
         maxCurve = maxCurveValue;
         minCurve = minCurveValue;
