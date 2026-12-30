@@ -33,12 +33,14 @@ Prefab の species は BlacktipReefShark = 0、Sawshark = 1 を維持する。
 | セル／全体 | 384×288／1536×576 | 768×432／3072×864 |
 | PPU／Scale XY | 936.63717／3.5 | 1548.8968／6.2 |
 | 1080pでの00可視幅 | 113px | 281px |
-| 固定Polygon | 23頂点 | 30頂点 |
+| 固定Polygon | 23頂点 | 45頂点 |
 | 判定開始点（原画左上原点） | (60,164) | (71,247.5) |
 | 生成中心 | 右端+0.5 | 右端+1.55 |
 | State Speed／基準周期 | 5/3／0.60秒 | 1.25／0.80秒 |
 
-![緑色が固定判定。左が通常敵、右が巨大敵](ENEMY_HITBOX.png)
+[変更前の判定図（巨大敵は30頂点）](ENEMY_HITBOX.png)。現行の判定は Unity で `LargeEnemyReverse` プレハブの `PolygonCollider2D` を選択し、Scene ビューで確認する。
+
+[Issue #77](https://github.com/FFlushhh/yokero-taiyakikun/issues/77) で巨大敵の吻、背中、尾の判定を広げた。全8姿勢で α が128以上の共通領域は原画の64,974画素。これに対する固定判定の面積は41,977.5平方px（64.6%）から51,212.5平方px（78.8%）になった。姿勢により透明になる縁や細い突起は引き続き判定から除く。右端の判定開始点、倍率、通常敵の形状は変更しない。
 
 - Art/Characters/Enemies の各シートは上段00～03、下段04～07。Multiple、Full Rect、Center、Point、Clamp、sRGB、入力α、透過処理オン、無圧縮、ミップ・読込・自動物理形状なし。最大2048／4096。Animations/Enemies はルートのSpriteのみ8キー、8 samples/s、1秒ループ。AnimatorはNormal、Always Animate、Root Motionなし。Prefabの初期値は1。MainSceneでは有効化順に2から割り当て、巨大敵を通常敵の手前、Player.Visualを32767に固定。v8では原画の配色を維持するため旧版の色補正を廃止。更新時は2枚のシートをReimportする。
 - EnemySpawnerは演出専用のSystem.Random(1701)を使用。生成タイマーとゲーム用の抽選順序を維持する。巨大敵は初期方向固定、生成フレーム移動なし。水平進入は従来の座標との差だけで約0.117秒遅くなる。これに生成フレームの差が加わり得る。斜行時の角度も変化する。Player欠落時は警告して巨大敵生成を中止する。
@@ -67,7 +69,7 @@ Window > General > Test Runner を使う。Editorの専用テストセッショ�
 | LargeEnemySpawnTests | 代替物での45.999／46／46.001秒、50／51秒、停止中の検査を維持。本番2種の抽選列・開始姿勢・位置・速度・初期方向・Player欠落を追加 |
 | EnemySwimPlaybackTests | 各8開始位相、3周期、速度の両端・中間・範囲外、無効化と復帰、頂点不変。速度更新だけをウォームアップ後1024回計測し管理ヒープ割当0 |
 | EnemyEntryTests | 右上・中央・右下の1.99／2.01px、再退出、Cast遮断、発射後の目標移動と再照準防止、左端破棄 |
-| EnemyContactTests | 本番の開始演出後、生成と入力を隔離。2種×8姿勢×7角度。局所5点、独立した辺交差と包含検査で前・上・下の境界を0.5px刻みで推定し±4pxで比較。前後斜めCast、実マウス入力系の仮想デバイス、静止接触、重複通知、被弾中の姿勢保持、180秒と終了理由、Result遷移 |
+| EnemyContactTests | 本番の開始演出後、生成と入力を隔離。2種×8姿勢×7角度。通常敵6点・巨大敵9点の各点と上下左右の近傍を検査。独立した辺交差と包含検査で前・上・下の境界を0.5px刻みで推定し±4pxで比較。前後斜めCast、実マウス入力系の仮想デバイス、静止接触、重複通知、被弾中の姿勢保持、180秒と終了理由、Result遷移 |
 | PlayerPathCollision2DTests、PlayerControllerPlayModeTests、GameOverReasonContextTests | 従来の経路判定・入力停止・理由の消費を回帰確認。既存は個別機能が中心で新しい魚の形状と描画の関係は未検査 |
 | 全テスト | 既存38ファイルのうち残りはタイトル、背景、リザルト、遷移など。特にシーン再読込、ランキングと入力復旧を確認 |
 
