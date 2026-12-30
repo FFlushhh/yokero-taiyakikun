@@ -329,14 +329,11 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
     }
 
     [Test]
-    public void HighSpeedMovementAcrossEnemy_StopsBeforeCrossing()
+    public void HighSpeedMovementAcrossEnemy_StopsAtContact()
     {
         CreateEnemy(
             new Vector3(2f, 0f, 0f),
             new Vector2(0.2f, 0.5f));
-
-        Vector3 initialPosition =
-            _playerObject.transform.position;
 
         // このテストではGameManagerを作成していないため、
         // PlayerCollisionの警告を期待する。
@@ -346,10 +343,64 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
 
         MoveMouseAndUpdate(new Vector2(260f, 90f));
 
-        Assert.That(
-            _playerObject.transform.position,
-            Is.EqualTo(initialPosition),
-            "経路上の敵を検出せずに移動しました。");
+        // 敵の左端1.9からプレイヤーの半幅0.2を引いた位置。
+        Assert.That(_playerObject.transform.position.x,
+            Is.EqualTo(1.7f).Within(0.03f));
+        Assert.That(_playerObject.transform.position.y,
+            Is.EqualTo(0f).Within(0.001f));
+    }
+
+    [UnityTest]
+    public System.Collections.IEnumerator EnemyHit_FreezesBeforeGameOver()
+    {
+        _gameManagerObject = new GameObject("TestGameManager");
+        _gameManagerObject.SetActive(false);
+        var manager = (MonoBehaviour)_gameManagerObject.AddComponent(
+            Type.GetType("GameManager, Assembly-CSharp", true));
+        // 開始演出を起動せず、衝突処理だけを実行する。
+        manager.enabled = false;
+        var transition = _gameManagerObject.AddComponent(
+            Type.GetType("GameOverTransition, Assembly-CSharp", true));
+        SetField(manager, "_gameOverTransition", transition);
+        SetField(manager, "_gameStarted", true);
+        SetField(_playerCollision, "gameManager", manager);
+        LogAssert.Expect(LogType.Warning,
+            "GameManager: PlayerまたはMain Cameraが見つかりません。");
+        _gameManagerObject.SetActive(true);
+        CreateEnemy(new Vector3(2f, 0f, 0f), new Vector2(0.2f, 0.5f));
+
+        const string key = "LastSurvivalTime";
+        bool hadScore = PlayerPrefs.HasKey(key);
+        float previousScore = PlayerPrefs.GetFloat(key);
+        var gameOver = manager.GetType().GetProperty("GameOver");
+        try
+        {
+            Set(_mouse.position, new Vector2(260f, 90f));
+            InputSystem.Update();
+            InvokeController("Update");
+            Vector3 contact = _playerObject.transform.position;
+            Assert.That(contact.x, Is.EqualTo(1.7f).Within(0.03f));
+            Assert.IsFalse((bool)gameOver.GetValue(manager));
+
+            Set(_mouse.position, new Vector2(80f, 90f));
+            InputSystem.Update();
+            InvokeController("Update");
+            Assert.That(_playerObject.transform.position, Is.EqualTo(contact));
+
+            LogAssert.Expect(LogType.Warning,
+                "GameOverTransition: ゲームオーバーSEが未設定です。");
+            yield return null;
+            yield return null;
+            Assert.IsTrue((bool)gameOver.GetValue(manager));
+        }
+        finally
+        {
+            if (hadScore)
+                PlayerPrefs.SetFloat(key, previousScore);
+            else
+                PlayerPrefs.DeleteKey(key);
+            PlayerPrefs.Save();
+        }
     }
 
     [Test]

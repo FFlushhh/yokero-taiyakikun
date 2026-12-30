@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Yokero.Collision;
 using UnityEngine;
 
 /// <summary>
@@ -20,6 +22,9 @@ public class EnemyController : MonoBehaviour
     // 大型敵用：固定方向で直線移動（null なら追尾判定を行う）
     [HideInInspector] public Vector3? FixedDirection = null;
 
+    private Collider2D[] _colliders;
+    private PlayerCollision _playerCollision;
+    private readonly List<RaycastHit2D> _castResults = new List<RaycastHit2D>(4);
     private Camera _mainCamera;
     private float _spawnTime;   // スポーン時刻
     private float _initialY;    // 初期Y座標（上下移動制御に使う場合に利用可）
@@ -34,6 +39,9 @@ public class EnemyController : MonoBehaviour
     {
         _swim = GetComponent<EnemySwimVisual>();
         _sr = GetComponent<SpriteRenderer>();
+        _colliders = GetComponents<Collider2D>();
+        if (Player != null)
+            _playerCollision = Player.GetComponent<PlayerCollision>();
     }
 
     private void OnDisable()
@@ -114,11 +122,35 @@ public class EnemyController : MonoBehaviour
         float elapsed = Time.time - _spawnTime;
         float currentSpeed = baseSpeed + elapsed * speedGrowth;
         if (_swim) _swim.SetSpeed(currentSpeed);
-        transform.position += direction * currentSpeed * Time.deltaTime;
+        Vector3 movement = direction * currentSpeed * Time.deltaTime;
 
         // --- 移動方向に合わせた回転（左向き素材共通） ---
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + 180f;
         transform.rotation = Quaternion.Euler(0f, 0f, angle);
+
+        // 停止中のプレイヤーを敵が1フレームで通過する場合も検出する。
+        if (_playerCollision != null)
+        {
+            bool hit = false;
+            foreach (Collider2D shape in _colliders)
+            {
+                if (PlayerPathCollision2D.TryGetContactMovement(
+                    shape, movement, _castResults, "Player", out Vector2 contactMovement))
+                {
+                    movement = contactMovement;
+                    hit = true;
+                }
+            }
+
+            if (hit)
+            {
+                transform.position += movement;
+                _playerCollision.ReportEnemyHit();
+                return;
+            }
+        }
+
+        transform.position += movement;
 
         // --- 画面外に出たら削除 ---
         if (_mainCamera == null) _mainCamera = Camera.main;
@@ -148,6 +180,8 @@ public class EnemyController : MonoBehaviour
         maxCurve = maxCurveValue;
         minCurve = minCurveValue;
         Player = player;
+        // スポーン時はAwakeの後にプレイヤーが設定される。
+        _playerCollision = player != null ? player.GetComponent<PlayerCollision>() : null;
         FixedDirection = fixedDir;
     }
 }

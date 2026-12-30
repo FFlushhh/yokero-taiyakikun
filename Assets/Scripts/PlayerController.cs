@@ -128,7 +128,7 @@ public class PlayerController : MonoBehaviour
         }
 
         if (_playerCollision.gameManager != null &&
-            _playerCollision.gameManager.GameOver)
+            _playerCollision.gameManager.IsEnding)
         {
             return;
         }
@@ -155,11 +155,14 @@ public class PlayerController : MonoBehaviour
         Vector2 movement =
             (Vector2)(targetPosition - transform.position);
 
-        if (PlayerPathCollision2D.HitsEnemy(
+        if (PlayerPathCollision2D.TryGetContactMovement(
             _collisionCollider,
             movement,
-            _castResults))
+            _castResults,
+            "Enemy",
+            out Vector2 contactMovement))
         {
+            transform.position += (Vector3)contactMovement;
             _playerCollision.ReportEnemyHit();
             return;
         }

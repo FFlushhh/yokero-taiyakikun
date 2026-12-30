@@ -53,7 +53,7 @@ public class EnemySpawner : MonoBehaviour
     private void Update()
     {
         // 変更：ゲーム開始前は生成しないようにする
-        if (_gameManager != null && (!_gameManager.GameStarted || _gameManager.GameOver))
+        if (_gameManager != null && (!_gameManager.GameStarted || _gameManager.IsEnding))
         {
             return;
         }

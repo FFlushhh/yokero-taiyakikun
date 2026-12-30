@@ -17,15 +17,28 @@ namespace Yokero.Collision
             Vector2 movement,
             List<RaycastHit2D> results)
         {
-            if (playerCollider == null || results == null)
+            return TryGetContactMovement(
+                playerCollider, movement, results, "Enemy", out _);
+        }
+
+        // 接触点そのものではなく、Colliderの中心が進める変位を返す。
+        public static bool TryGetContactMovement(
+            Collider2D source,
+            Vector2 movement,
+            List<RaycastHit2D> results,
+            string targetTag,
+            out Vector2 allowedMovement)
+        {
+            allowedMovement = movement;
+            if (source == null || results == null)
             {
                 Debug.LogError(
                     "PlayerPathCollision2D: 必要な参照がありません。");
                 return false;
             }
 
-            if (!playerCollider.enabled ||
-                !playerCollider.gameObject.activeInHierarchy)
+            if (!source.enabled ||
+                !source.gameObject.activeInHierarchy)
                 return false;
 
             if (movement.sqrMagnitude <= 0f)
@@ -40,24 +53,26 @@ namespace Yokero.Collision
 
             results.Clear();
 
-            int count = playerCollider.Cast(
-                movement.normalized,
-                filter,
-                results,
-                movement.magnitude
-            );
+            float distance = movement.magnitude;
+            Vector2 direction = movement / distance;
+            int count = source.Cast(direction, filter, results, distance);
 
-            // 最初のヒットが敵以外でも、
-            // その先に敵が存在する可能性があるため全件確認する
+            // 取得順に依存せず、一番手前の対象で止める。
+            bool found = false;
             for (int i = 0; i < count; i++)
             {
-                Collider2D hit = results[i].collider;
+                RaycastHit2D hit = results[i];
+                if (hit.collider == null || !hit.collider.CompareTag(targetTag))
+                    continue;
 
-                if (hit != null && hit.CompareTag("Enemy"))
-                    return true;
+                distance = Mathf.Min(distance, hit.distance);
+                found = true;
             }
 
-            return false;
+            if (found)
+                allowedMovement = direction * distance;
+
+            return found;
         }
     }
 }

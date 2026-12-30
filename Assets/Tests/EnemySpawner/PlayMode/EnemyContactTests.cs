@@ -316,7 +316,7 @@ public sealed class EnemyContactTests
         Physics2D.SyncTransforms();
         Assert.That(poly.enabled, Is.True);
         Physics2D.Simulate(Time.fixedDeltaTime);
-        Assert.That(SwimTest.Read<bool>(_manager, "_gameOver"), Is.True);
+        Assert.That(SwimTest.Read<bool>(_manager, "_hitPending"), Is.True);
         Physics2D.simulationMode = _simulation;
         yield return VerifyEnd(fish);
     }
@@ -348,8 +348,11 @@ public sealed class EnemyContactTests
         Assert.That(SwimTest.Read<bool>(_manager, "_gameOver"), Is.False);
         // 同期呼び出しにより、同じフレーム内での重複通知も検査する。
         SwimTest.Call(_control, "Update");
-        Assert.That(_player.transform.position, Is.EqualTo(start));
-        Assert.That(SwimTest.Read<bool>(_manager, "_gameOver"), Is.True);
+        Physics2D.SyncTransforms();
+        Assert.That(_player.transform.position, Is.Not.EqualTo(start));
+        Assert.That(_player.Distance(fish.GetComponent<PolygonCollider2D>()).distance,
+            Is.EqualTo(0f).Within(0.03f));
+        Assert.That(SwimTest.Read<bool>(_manager, "_hitPending"), Is.True);
         // 同一描画フレームでTriggerからも通知された場合を再現する。
         SwimTest.Call(_player.GetComponent("PlayerCollision"), "OnTriggerEnter2D",
             fish.GetComponent<PolygonCollider2D>());
@@ -358,6 +361,11 @@ public sealed class EnemyContactTests
 
     private IEnumerator VerifyEnd(GameObject fish)
     {
+        Assert.That(SwimTest.Read<bool>(_manager, "_gameOver"), Is.False);
+        SwimTest.Call(_manager, "EndGameForced");
+        yield return null;
+        yield return null;
+        Assert.That(SwimTest.Read<bool>(_manager, "_gameOver"), Is.True);
         Assert.That(Reason.GetValue(null).ToString(), Is.EqualTo("EnemyCollision"));
         var sprite = fish.GetComponent<SpriteRenderer>().sprite;
         Vector3 start = fish.transform.position;
