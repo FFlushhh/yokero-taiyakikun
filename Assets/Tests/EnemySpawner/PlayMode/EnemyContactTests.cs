@@ -173,6 +173,37 @@ public sealed class EnemyContactTests
     }
 
     [UnityTest]
+    public IEnumerator HighSpeedSweep_StopsAtSurfaceFromAllDirections()
+    {
+        yield return Load();
+        var results = new List<RaycastHit2D>();
+        foreach (bool large in new[] { false, true })
+        {
+            var fish = Object.Instantiate(SwimTest.Prefab(large), Vector3.zero, Quaternion.identity);
+            try
+            {
+                var poly = fish.GetComponent<PolygonCollider2D>();
+                foreach (int angle in new[] { 0, 15, -15, 45, -45, 75, -75 })
+                {
+                    fish.transform.rotation = Quaternion.Euler(0, 0, angle);
+                    for (int bearing = 0; bearing < 360; bearing += 5)
+                    {
+                        Vector3 axis = Quaternion.Euler(0, 0, bearing) * Vector3.right;
+                        _player.transform.position = -axis * 4;
+                        Assert.IsTrue(PlayerPathCollision2D.TryGetContactMovement(
+                            _player, axis * 8, results, "Enemy", out var travel));
+                        _player.transform.position += (Vector3)travel;
+                        Physics2D.SyncTransforms();
+                        Assert.That(_player.Distance(poly).distance, Is.InRange(-0.00001f, 0.001f),
+                            $"large={large}, angle={angle}, bearing={bearing}");
+                    }
+                }
+            }
+            finally { Object.DestroyImmediate(fish); }
+        }
+    }
+
+    [UnityTest]
     public IEnumerator Shapes_AllAnglesAndFrames()
     {
         yield return Load();

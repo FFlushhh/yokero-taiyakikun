@@ -65,7 +65,10 @@ namespace Yokero.Collision
                 if (hit.collider == null || !hit.collider.CompareTag(targetTag))
                     continue;
 
-                distance = Mathf.Min(distance, hit.distance);
+                // Castの停止位置でも物理形状がわずかに重なることがある。
+                // ヒット自体は取り消さず、移動可能な距離だけを短縮する。
+                distance = Mathf.Min(distance, ContactDistance(
+                    source, hit.collider, direction, hit.distance));
                 found = true;
             }
 
@@ -73,6 +76,34 @@ namespace Yokero.Collision
                 allowedMovement = direction * distance;
 
             return found;
+        }
+
+        private static float ContactDistance(
+            Collider2D source, Collider2D target, Vector2 direction, float distance)
+        {
+            Vector2 start = source.transform.position;
+            float angle = source.transform.eulerAngles.z;
+            Vector2 other = target.transform.position;
+            float otherAngle = target.transform.eulerAngles.z;
+
+            bool Overlaps(float travel) => Physics2D.Distance(
+                source, start + direction * travel, angle,
+                target, other, otherAngle).isOverlapped;
+
+            if (distance <= 0f || !Overlaps(distance))
+                return distance;
+
+            // Transformを途中で変更せず、移動経路上の非重複位置を探す。
+            float safe = 0f;
+            for (int i = 0; i < 16 && distance - safe > 0.00025f; i++)
+            {
+                float mid = (safe + distance) * 0.5f;
+                if (Overlaps(mid))
+                    distance = mid;
+                else
+                    safe = mid;
+            }
+            return safe;
         }
     }
 }
