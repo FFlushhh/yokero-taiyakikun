@@ -77,6 +77,8 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
         // テスト用Cameraを作成する。
         _cameraObject = new GameObject("TestCamera");
         _camera = _cameraObject.AddComponent<Camera>();
+        // 座標変換だけに使い、フレームをまたぐテストでも描画しない。
+        _camera.enabled = false;
 
         _camera.orthographic = true;
         _camera.orthographicSize = 5f;
