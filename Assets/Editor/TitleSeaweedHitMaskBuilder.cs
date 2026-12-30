@@ -43,6 +43,13 @@ public static class TitleSeaweedHitMaskBuilder
         for (int i = 1; i <= 3; i++) Build("Rocks", "Rock_" + i);
     }
 
+    [MenuItem("Tools/Yokero/Title Background/Rebuild Fish Hit Masks")]
+    private static void RebuildFish()
+    {
+        Build("Fish", "Fish_Ominous");
+        Build("Fish", "Fish_Silhouette_Small");
+    }
+
     private static void Build(string folder, string name)
     {
         string path = Root + folder + "/" + name + ".png";

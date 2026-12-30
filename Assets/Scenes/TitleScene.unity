@@ -577,6 +577,16 @@ MonoBehaviour:
   _verticalAmplitude: 0.06
   _bobPeriodSeconds: 9
   _initialProgress: 0
+  _escape:
+    multiplier: 2.6
+    accelerate: 0.1
+    holdEnd: 0.24
+    speedEnd: 1.05
+    height: 0.42
+    peak: 0.38
+    duration: 1.3
+    tilt: 9
+    cooldown: 0.22
 --- !u!1 &194835760
 GameObject:
   m_ObjectHideFlags: 0
@@ -3464,7 +3474,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: -50
+  m_SortingOrder: -91
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: 8e3e9e68bb544a94f9dddbdd2afd75f8, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -3930,7 +3940,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: -40
+  m_SortingOrder: -90
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: a6b7df7dcae210f42aea6601b084c726, type: 3}
   m_Color: {r: 1, g: 0.9803922, b: 0.9803922, a: 1}
@@ -6414,7 +6424,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: -50
+  m_SortingOrder: -91
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: 8e3e9e68bb544a94f9dddbdd2afd75f8, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -12144,7 +12154,7 @@ SpriteRenderer:
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: fb7f67be6bdb38e49af573f6daa06477, type: 3}
   m_Color: {r: 0.32055172, g: 0.31585974, b: 0.735849, a: 1}
-  m_FlipX: 0
+  m_FlipX: 1
   m_FlipY: 0
   m_DrawMode: 0
   m_Size: {x: 3.2, y: 1.82}
@@ -12165,12 +12175,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cffdc8f1e3405dc4c9cfc5477c11c05a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TitleFishSwimLoop
-  _startLocalPosition: {x: 15, y: 0.8}
-  _endLocalPosition: {x: -15, y: 0.8}
+  _startLocalPosition: {x: -15, y: -0.8}
+  _endLocalPosition: {x: 15, y: -0.8}
   _travelSeconds: 20
   _verticalAmplitude: 0.06
   _bobPeriodSeconds: 9
   _initialProgress: 0
+  _escape:
+    multiplier: 3.2
+    accelerate: 0.07
+    holdEnd: 0.18
+    speedEnd: 0.85
+    height: 0.32
+    peak: 0.3
+    duration: 1.1
+    tilt: 12
+    cooldown: 0.18
 --- !u!1 &1145930122
 GameObject:
   m_ObjectHideFlags: 0
@@ -12608,7 +12628,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: -41
+  m_SortingOrder: -90
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: 28e4a07bd903c2647b794cc181606e69, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -12700,7 +12720,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: -50
+  m_SortingOrder: -91
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: 37c27dab0a1d1b0419305c1d84140043, type: 3}
   m_Color: {r: 0.87058824, g: 1, b: 1, a: 1}
@@ -17863,6 +17883,16 @@ MonoBehaviour:
   _verticalAmplitude: 0.06
   _bobPeriodSeconds: 9
   _initialProgress: 0.4
+  _escape:
+    multiplier: 3.2
+    accelerate: 0.07
+    holdEnd: 0.18
+    speedEnd: 0.85
+    height: 0.32
+    peak: 0.3
+    duration: 1.1
+    tilt: 12
+    cooldown: 0.18
 --- !u!212 &1708042346
 SpriteRenderer:
   serializedVersion: 3
@@ -21461,6 +21491,7 @@ GameObject:
   - component: {fileID: 410000012}
   - component: {fileID: 410000013}
   - component: {fileID: 410000014}
+  - component: {fileID: 410000015}
   m_Layer: 5
   m_Name: EffectRoot
   m_TagString: Untagged
@@ -21533,6 +21564,35 @@ MonoBehaviour:
   _bubblePopController: {fileID: 1762425345}
   _resultManager: {fileID: 0}
   _seaweed: {fileID: 410000014}
+  _fish: {fileID: 410000015}
+--- !u!114 &410000015
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 410000010}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cef12a8f95c94a97a92d5e792402786e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Yokero.TitleBackground::TitleFishInteraction
+  _targets:
+  - renderer: {fileID: 1074932975}
+    mask: {fileID: 11400000, guid: 56b7de4c242b4f2d99d4585ec14eafe5, type: 2}
+    sway: {fileID: 0}
+    swim: {fileID: 1074932976}
+  - renderer: {fileID: 1708042346}
+    mask: {fileID: 11400000, guid: 56b7de4c242b4f2d99d4585ec14eafe5, type: 2}
+    sway: {fileID: 0}
+    swim: {fileID: 1708042345}
+  - renderer: {fileID: 182457972}
+    mask: {fileID: 11400000, guid: d3b37612f0cf41ada63c9cd6670832c0, type: 2}
+    sway: {fileID: 0}
+    swim: {fileID: 182457973}
+  _mousePadding: 6
+  _touchPadding: 12
+  _referenceHeight: 1080
 --- !u!114 &410000014
 MonoBehaviour:
   m_ObjectHideFlags: 0

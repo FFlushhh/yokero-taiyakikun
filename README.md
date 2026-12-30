@@ -87,3 +87,4 @@ Unity Test Frameworkを使用し、Edit ModeとPlay Modeの自動テストを実
 使用素材の一覧やライセンス情報は `docs/ASSET_CREDITS.md` に整理します。
 
 プロジェクト全体の公開・再配布条件は、素材ごとの利用条件を確認したうえで決定します。
+タイトル画面では[魚影](docs/FISH_INTERACTION.md)を押すと、押した位置に応じて斜めに逃げます。

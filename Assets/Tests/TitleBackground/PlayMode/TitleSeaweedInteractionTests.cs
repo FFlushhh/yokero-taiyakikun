@@ -153,6 +153,7 @@ public sealed partial class TitleBubblePopControllerTests
             Leaf.enabled = true;
         }
 
+        public TitleSeaweedHitMask Mask => _mask;
         public int Direction => (int)TitlePlayTestUtil.GetField(Leaf, "_direction");
         public Vector2 Point(float x, float y = 0) =>
             (Vector2)_view.WorldToScreenPoint(Vector3.zero) + new Vector2(x, y) * (_view.pixelHeight / 1080f);

@@ -78,10 +78,12 @@ public sealed class TitleSeaweedHitMaskTests
     [TestCase("Rock_1")]
     [TestCase("Rock_2")]
     [TestCase("Rock_3")]
+    [TestCase("Fish_Ominous")]
+    [TestCase("Fish_Silhouette_Small")]
     public void SavedMask_MatchesSource(string name)
     {
         const string root = "Assets/Art/TitleBackground/";
-        string path = root + (name.StartsWith("Rock") ? "Rocks/" : "Seaweed/") + name + ".png";
+        string path = root + (name.StartsWith("Fish") ? "Fish/" : name.StartsWith("Rock") ? "Rocks/" : "Seaweed/") + name + ".png";
         var mask = AssetDatabase.LoadAssetAtPath<TitleSeaweedHitMask>(root + "HitMasks/" + name + ".asset");
         Assert.IsTrue(mask && mask.Valid);
         Assert.AreEqual(AssetDatabase.LoadAssetAtPath<Sprite>(path), mask.Source);
