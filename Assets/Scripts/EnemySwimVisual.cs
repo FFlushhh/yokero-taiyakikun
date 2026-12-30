@@ -5,7 +5,12 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class EnemySwimVisual : MonoBehaviour
 {
-    private enum Species { N01, F02 }
+    // Prefab に保存済みの値を維持する。
+    private enum Species
+    {
+        BlacktipReefShark = 0,
+        Sawshark = 1
+    }
 
     [SerializeField] private Animator animator;
     [SerializeField] private PolygonCollider2D hitbox;
@@ -16,7 +21,7 @@ public sealed class EnemySwimVisual : MonoBehaviour
     private bool _paused;
 
     internal PolygonCollider2D Hitbox => hitbox;
-    internal bool IsLarge => species == Species.F02;
+    internal bool IsLarge => species == Species.Sawshark;
 
     private void Awake()
     {

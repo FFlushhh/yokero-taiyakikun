@@ -103,7 +103,8 @@ public sealed class EnemySwimPlaybackTests
                 var origin = fish.transform.position;
                 SwimTest.Call(motion, "InitializeSettings", speed, 0f, 0f, 0f, null, null);
                 SwimTest.Call(fish.GetComponent("EnemySwimVisual"), "Begin", phase);
-                string prefix = large ? "Shark_F02_Swim_" : "Shark_N01_Swim_";
+                string prefix = large ? "LargeEnemy_Sawshark_Swim_" : "NormalEnemy_BlacktipReefShark_Swim_";
+                Assert.That(renderer.sprite, Is.Not.Null);
                 Assert.That(renderer.sprite.name, Is.EqualTo(prefix + phase.ToString("D2")));
                 // キー境界の浮動小数点誤差を避け、各コマ中央で測る。
                 animator.Update(period / 16f);
@@ -127,6 +128,7 @@ public sealed class EnemySwimPlaybackTests
                 Assert.That(animator.speed, Is.EqualTo(rate));
                 animator.Update(period / 8f);
                 Assert.That(renderer.sprite, Is.Not.EqualTo(sprite));
+                Assert.That(renderer.sprite.name, Is.EqualTo(prefix + ((phase + 1) % 8).ToString("D2")));
             }
             finally { Object.DestroyImmediate(fish); }
         }

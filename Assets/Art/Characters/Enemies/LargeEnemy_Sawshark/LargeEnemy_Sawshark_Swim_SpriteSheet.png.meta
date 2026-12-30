@@ -4,28 +4,28 @@ TextureImporter:
   internalIDToNameTable:
   - first:
       213: 6100000000000000100
-    second: Shark_F02_Swim_00
+    second: LargeEnemy_Sawshark_Swim_00
   - first:
       213: 6100000000000000101
-    second: Shark_F02_Swim_01
+    second: LargeEnemy_Sawshark_Swim_01
   - first:
       213: 6100000000000000102
-    second: Shark_F02_Swim_02
+    second: LargeEnemy_Sawshark_Swim_02
   - first:
       213: 6100000000000000103
-    second: Shark_F02_Swim_03
+    second: LargeEnemy_Sawshark_Swim_03
   - first:
       213: 6100000000000000104
-    second: Shark_F02_Swim_04
+    second: LargeEnemy_Sawshark_Swim_04
   - first:
       213: 6100000000000000105
-    second: Shark_F02_Swim_05
+    second: LargeEnemy_Sawshark_Swim_05
   - first:
       213: 6100000000000000106
-    second: Shark_F02_Swim_06
+    second: LargeEnemy_Sawshark_Swim_06
   - first:
       213: 6100000000000000107
-    second: Shark_F02_Swim_07
+    second: LargeEnemy_Sawshark_Swim_07
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -72,7 +72,7 @@ TextureImporter:
   spriteMeshType: 0
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 1548.8968
+  spritePixelsToUnits: 1548.8969
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 0
   alphaUsage: 1
@@ -119,11 +119,24 @@ TextureImporter:
     ignorePlatformSupport: 0
     androidETC2FallbackOverride: 0
     forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 4096
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Shark_F02_Swim_00
+      name: LargeEnemy_Sawshark_Swim_00
       rect:
         serializedVersion: 2
         x: 0
@@ -133,7 +146,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -141,11 +154,11 @@ TextureImporter:
       spriteID: 46002e94ead87a450800000000000000
       internalID: 6100000000000000100
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Shark_F02_Swim_01
+      name: LargeEnemy_Sawshark_Swim_01
       rect:
         serializedVersion: 2
         x: 768
@@ -155,7 +168,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -163,11 +176,11 @@ TextureImporter:
       spriteID: 56002e94ead87a450800000000000000
       internalID: 6100000000000000101
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Shark_F02_Swim_02
+      name: LargeEnemy_Sawshark_Swim_02
       rect:
         serializedVersion: 2
         x: 1536
@@ -177,7 +190,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -185,11 +198,11 @@ TextureImporter:
       spriteID: 66002e94ead87a450800000000000000
       internalID: 6100000000000000102
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Shark_F02_Swim_03
+      name: LargeEnemy_Sawshark_Swim_03
       rect:
         serializedVersion: 2
         x: 2304
@@ -199,7 +212,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -207,11 +220,11 @@ TextureImporter:
       spriteID: 76002e94ead87a450800000000000000
       internalID: 6100000000000000103
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Shark_F02_Swim_04
+      name: LargeEnemy_Sawshark_Swim_04
       rect:
         serializedVersion: 2
         x: 0
@@ -221,7 +234,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -229,11 +242,11 @@ TextureImporter:
       spriteID: 86002e94ead87a450800000000000000
       internalID: 6100000000000000104
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Shark_F02_Swim_05
+      name: LargeEnemy_Sawshark_Swim_05
       rect:
         serializedVersion: 2
         x: 768
@@ -243,7 +256,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -251,11 +264,11 @@ TextureImporter:
       spriteID: 96002e94ead87a450800000000000000
       internalID: 6100000000000000105
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Shark_F02_Swim_06
+      name: LargeEnemy_Sawshark_Swim_06
       rect:
         serializedVersion: 2
         x: 1536
@@ -265,7 +278,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -273,11 +286,11 @@ TextureImporter:
       spriteID: a6002e94ead87a450800000000000000
       internalID: 6100000000000000106
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Shark_F02_Swim_07
+      name: LargeEnemy_Sawshark_Swim_07
       rect:
         serializedVersion: 2
         x: 2304
@@ -287,7 +300,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -295,17 +308,17 @@ TextureImporter:
       spriteID: b6002e94ead87a450800000000000000
       internalID: 6100000000000000107
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     outline: []
-    customData:
+    customData: 
     physicsShape: []
     bones: []
     spriteID: 1cbbc926ba445b9c9da84e76dbb7d9d1
     internalID: 0
     vertices: []
-    indices:
+    indices: 
     edges: []
     weights: []
     secondaryTextures: []
@@ -314,16 +327,16 @@ TextureImporter:
       - key: SpriteEditor.SliceSettings
         value: '{"sliceOnImport":false,"gridCellCount":{"x":1.0,"y":1.0},"gridSpriteSize":{"x":768.0,"y":432.0},"gridSpriteOffset":{"x":0.0,"y":0.0},"gridSpritePadding":{"x":0.0,"y":0.0},"pivot":{"x":0.5,"y":0.5},"pivotPixels":{"x":0.0,"y":0.0},"autoSlicingMethod":0,"spriteAlignment":0,"pivotUnitMode":0,"slicingType":1,"keepEmptyRects":false,"isAlternate":false}'
     nameFileIdTable:
-      Shark_F02_Swim_00: 6100000000000000100
-      Shark_F02_Swim_01: 6100000000000000101
-      Shark_F02_Swim_02: 6100000000000000102
-      Shark_F02_Swim_03: 6100000000000000103
-      Shark_F02_Swim_04: 6100000000000000104
-      Shark_F02_Swim_05: 6100000000000000105
-      Shark_F02_Swim_06: 6100000000000000106
-      Shark_F02_Swim_07: 6100000000000000107
-  mipmapLimitGroupName:
+      LargeEnemy_Sawshark_Swim_00: 6100000000000000100
+      LargeEnemy_Sawshark_Swim_01: 6100000000000000101
+      LargeEnemy_Sawshark_Swim_02: 6100000000000000102
+      LargeEnemy_Sawshark_Swim_03: 6100000000000000103
+      LargeEnemy_Sawshark_Swim_04: 6100000000000000104
+      LargeEnemy_Sawshark_Swim_05: 6100000000000000105
+      LargeEnemy_Sawshark_Swim_06: 6100000000000000106
+      LargeEnemy_Sawshark_Swim_07: 6100000000000000107
+  mipmapLimitGroupName: 
   pSDRemoveMatte: 0
-  userData:
-  assetBundleName:
-  assetBundleVariant:
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

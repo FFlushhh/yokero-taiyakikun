@@ -1,6 +1,6 @@
 /*
- * 【テスト対象】N01・F02の原画、インポート設定、Animator
- * 【目的】再スライス、別版混入、固定部の揺れ、意図しない移動キーを検出する。
+ * 【テスト対象】ツマグロ・ノコギリザメの原画、インポート設定、Animator
+ * 【目的】正式名・参照IDの変更、再スライス、別版混入、固定部の揺れ、意図しない移動キーを検出する。
  */
 using System;
 using System.Collections.Generic;
@@ -14,6 +14,49 @@ using UnityEngine;
 
 public sealed class EnemySwimAssetTests
 {
+    internal const string NormalAssetName = "NormalEnemy_BlacktipReefShark";
+    internal const string LargeAssetName = "LargeEnemy_Sawshark";
+
+    [TestCase(NormalAssetName, "18a8389eec43544381847e8e2a8d6d23", "f1b102c2ad485b3192703b5cd5189a11")]
+    [TestCase(LargeAssetName, "33dd5db9e8a05b8c8cbe09086b6ef80f", "ca870efc2b54553bbd79f2eb77f43391")]
+    public void SwimFolders_PreserveOriginalGuids(string name, string animationGuid, string artGuid)
+    {
+        Assert.That(AssetDatabase.GUIDToAssetPath(animationGuid), Is.EqualTo($"Assets/Animations/Enemies/{name}"));
+        Assert.That(AssetDatabase.GUIDToAssetPath(artGuid), Is.EqualTo($"Assets/Art/Characters/Enemies/{name}"));
+    }
+
+    // 同名の別アセットへの置換や再スライスを、改名前の参照情報から検出する。
+    [TestCase(NormalAssetName, "599b395969f95439bfbb755fafa47c9c", 6100000000000000000L,
+        "0a6bb34da4b05d0e8ab8985cfd111b52", "64b93af63da75090b9413b099a38e463")]
+    [TestCase(LargeAssetName, "5db2a769cfa35f2ea46037fadf649beb", 6100000000000000100L,
+        "89e63e365c75573a88055f21cbc86191", "36ae80271b5c5a62b0b0a00e7ad0f0b0")]
+    public void SwimAssets_PreserveOriginalReferences(string name, string sheetGuid, long firstId,
+        string controllerGuid, string clipGuid)
+    {
+        string path = $"Assets/Animations/Enemies/{name}/{name}";
+        var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(path + ".controller");
+        Assert.That(controller, Is.Not.Null);
+        Assert.That(controller.name, Is.EqualTo(name));
+        Assert.That(AssetDatabase.AssetPathToGUID(path + ".controller"), Is.EqualTo(controllerGuid));
+        var clip = controller.layers.Single().stateMachine.defaultState.motion as AnimationClip;
+        Assert.That(clip, Is.Not.Null);
+        Assert.That(clip.name, Is.EqualTo(name + "_Swim"));
+        Assert.That(AssetDatabase.GetAssetPath(clip), Is.EqualTo(path + "_Swim.anim"));
+        Assert.That(AssetDatabase.AssetPathToGUID(path + "_Swim.anim"), Is.EqualTo(clipGuid));
+
+        var binding = AnimationUtility.GetObjectReferenceCurveBindings(clip).Single();
+        var keys = AnimationUtility.GetObjectReferenceCurve(clip, binding);
+        Assert.That(keys.Length, Is.EqualTo(8));
+        for (int i = 0; i < keys.Length; i++)
+        {
+            var sprite = keys[i].value as Sprite;
+            Assert.That(sprite, Is.Not.Null, $"{name} frame {i}");
+            Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(sprite, out string guid, out long fileId), Is.True);
+            Assert.That(guid, Is.EqualTo(sheetGuid), sprite.name);
+            Assert.That(fileId, Is.EqualTo(firstId + i), sprite.name);
+        }
+    }
+
     [Test]
     public void V8_DoesNotRunLegacyColorCorrection()
     {
@@ -21,11 +64,11 @@ public sealed class EnemySwimAssetTests
             .Any(type => type.Name == "EnemySwimTextureImport"), Is.False);
     }
 
-    [TestCase("N01", 384, 288, 2048, "c894a9d3e4a1d4c149c2fbd877ac7446b7709f70cdc52a4d0de5449c12f32cc5")]
-    [TestCase("F02", 768, 432, 4096, "fcb142561ee5956fe4b5823f20cfad27493a6ad29db1ac9b1f378e0ea3eaa095")]
-    public void Sheet_PreservesApprovedPixels(string id, int w, int h, int max, string digest)
+    [TestCase(NormalAssetName, 384, 288, 2048, "c894a9d3e4a1d4c149c2fbd877ac7446b7709f70cdc52a4d0de5449c12f32cc5")]
+    [TestCase(LargeAssetName, 768, 432, 4096, "fcb142561ee5956fe4b5823f20cfad27493a6ad29db1ac9b1f378e0ea3eaa095")]
+    public void Sheet_PreservesApprovedPixels(string name, int w, int h, int max, string digest)
     {
-        string path = $"Assets/Art/Characters/Enemies/{id}/Shark_{id}_Swim_SpriteSheet.png";
+        string path = $"Assets/Art/Characters/Enemies/{name}/{name}_Swim_SpriteSheet.png";
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
         var settings = new TextureImporterSettings();
         importer.ReadTextureSettings(settings);
@@ -65,14 +108,14 @@ public sealed class EnemySwimAssetTests
                     int index = (h - 1 - y) * w + x;
                     Color32 c = pixels[((2 - frame / 4) * h - 1 - y) * w * 4 + frame % 4 * w + x];
                     if (frame == 0) first[index] = c;
-                    bool fixedPart = id == "N01" ? x < 159 : x < 368 && !(x >= 145 && x <= 208 && y >= 272);
+                    bool fixedPart = name == NormalAssetName ? x < 159 : x < 368 && !(x >= 145 && x <= 208 && y >= 272);
                     if (fixedPart && !first[index].Equals(c)) Assert.Fail($"固定部 {frame} {x},{y}");
                     if (c.a > 0)
                     {
                         if (x == 0 || y == 0 || x == w - 1 || y == h - 1) Assert.Fail("外周が欠けています");
                         float dx = Mathf.Abs(x + 0.5f - w / 2) + 0.5f;
                         float dy = Mathf.Abs(y + 0.5f - h / 2) + 0.5f;
-                        if (id == "F02" && Mathf.Sqrt(dx * dx + dy * dy) * 6.2f / 1548.8968f > 1.53f)
+                        if (name == LargeAssetName && Mathf.Sqrt(dx * dx + dy * dy) * 6.2f / 1548.8968f > 1.53f)
                             Assert.Fail($"出現余白不足 {frame}");
                     }
                     if (c.a >= 128) { mask[index] = true; count++; }
@@ -109,13 +152,12 @@ public sealed class EnemySwimAssetTests
         finally { UnityEngine.Object.DestroyImmediate(raw); }
     }
 
-    [TestCase("N01", 384, 288, 5f / 3f)]
-    [TestCase("F02", 768, 432, 1.25f)]
-    public void Loop_OnlyChangesSprite(string id, int w, int h, float speed)
+    [TestCase(NormalAssetName, 384, 288, 5f / 3f)]
+    [TestCase(LargeAssetName, 768, 432, 1.25f)]
+    public void Loop_OnlyChangesSprite(string name, int w, int h, float speed)
     {
-        string name = "Shark_" + id;
         var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(
-            $"Assets/Animations/Enemies/{id}/{name}.controller");
+            $"Assets/Animations/Enemies/{name}/{name}.controller");
         Assert.That(controller.parameters, Is.Empty);
         var machine = controller.layers.Single().stateMachine;
         var state = machine.states.Single().state;
@@ -135,7 +177,7 @@ public sealed class EnemySwimAssetTests
         Assert.That(binding.path, Is.Empty);
         var keys = AnimationUtility.GetObjectReferenceCurve(clip, binding);
         Assert.That(keys.Length, Is.EqualTo(8));
-        string sheet = $"Assets/Art/Characters/Enemies/{id}/{name}_Swim_SpriteSheet.png";
+        string sheet = $"Assets/Art/Characters/Enemies/{name}/{name}_Swim_SpriteSheet.png";
         Assert.That(AssetDatabase.LoadAllAssetsAtPath(sheet).OfType<Sprite>().Count(), Is.EqualTo(8));
         for (int i = 0; i < 8; i++)
         {

@@ -10,15 +10,15 @@ public static class EnemyHitboxAuthoring
 
     private sealed class Spec
     {
-        internal readonly string Id, Path, Guid;
+        internal readonly string AssetName, Path, Guid;
         internal readonly int Width, Height;
         internal readonly float Ppu, Scale;
         internal readonly Vector2[] Points;
 
-        internal Spec(string id, string prefab, string guid, int width, int height,
+        internal Spec(string assetName, string prefab, string guid, int width, int height,
             float ppu, float scale, params Vector2[] points)
         {
-            Id = id;
+            AssetName = assetName;
             Path = "Assets/Prefabs/" + prefab + ".prefab";
             Guid = guid;
             Width = width;
@@ -34,14 +34,14 @@ public static class EnemyHitboxAuthoring
 
     private static readonly Spec[] Specs =
     {
-        new Spec("N01", "Enemy", "a9b8f0ebc949a9944bae3167fc5d5bd1", 384, 288, 936.63717f, 3.5f,
+        new Spec("NormalEnemy_BlacktipReefShark", "Enemy", "a9b8f0ebc949a9944bae3167fc5d5bd1", 384, 288, 936.63717f, 3.5f,
             new Vector2(60, 159), new Vector2(81, 134), new Vector2(106, 119), new Vector2(137, 114),
             new Vector2(171, 119), new Vector2(190, 100), new Vector2(195, 100), new Vector2(198, 125),
             new Vector2(211, 138), new Vector2(235, 150), new Vector2(262, 153), new Vector2(281, 145),
             new Vector2(287, 145), new Vector2(286, 165), new Vector2(279, 165), new Vector2(238, 166),
             new Vector2(198, 185), new Vector2(183, 209), new Vector2(158, 201), new Vector2(117, 203),
             new Vector2(90, 198), new Vector2(70, 179), new Vector2(60, 169)),
-        new Spec("F02", "LargeEnemyReverse", "be36295d96b2196469e8de5ca47ab2fa", 768, 432, 1548.8968f, 6.2f,
+        new Spec("LargeEnemy_Sawshark", "LargeEnemyReverse", "be36295d96b2196469e8de5ca47ab2fa", 768, 432, 1548.8968f, 6.2f,
             new Vector2(71, 245), new Vector2(211, 240), new Vector2(231, 234), new Vector2(258, 204),
             new Vector2(313, 177), new Vector2(363, 162), new Vector2(407, 166), new Vector2(469, 191),
             new Vector2(503, 162), new Vector2(511, 161), new Vector2(515, 200), new Vector2(529, 214),
@@ -56,7 +56,7 @@ public static class EnemyHitboxAuthoring
     public static void Validate()
     {
         foreach (var spec in Specs) Check(spec, true);
-        Debug.Log("N01 / F02 の全姿勢と保存済み判定を確認しました。");
+        Debug.Log("ツマグロ / ノコギリザメ の全姿勢と保存済み判定を確認しました。");
     }
 
     [MenuItem(Menu + "Apply Validated Hitboxes")]
@@ -96,7 +96,7 @@ public static class EnemyHitboxAuthoring
 
     private static void Check(Spec s, bool compare)
     {
-        string sheet = $"Assets/Art/Characters/Enemies/{s.Id}/Shark_{s.Id}_Swim_SpriteSheet.png";
+        string sheet = $"Assets/Art/Characters/Enemies/{s.AssetName}/{s.AssetName}_Swim_SpriteSheet.png";
         var root = AssetDatabase.LoadAssetAtPath<GameObject>(s.Path);
         if (!root || AssetDatabase.AssetPathToGUID(s.Path) != s.Guid ||
             root.transform.localScale != new Vector3(s.Scale, s.Scale, 1))
@@ -107,10 +107,10 @@ public static class EnemyHitboxAuthoring
         if (!polygon || !polygon.enabled || polygon.isTrigger || polygon.autoTiling ||
             polygon.offset != Vector2.zero || polygon.pathCount != 1 ||
             !sprite || AssetDatabase.GetAssetPath(sprite) != sheet ||
-            sprite.name != $"Shark_{s.Id}_Swim_00" || sprite.rect != new Rect(0, s.Height, s.Width, s.Height) ||
+            sprite.name != $"{s.AssetName}_Swim_00" || sprite.rect != new Rect(0, s.Height, s.Width, s.Height) ||
             sprite.pivot != sprite.rect.size / 2f || Mathf.Abs(sprite.pixelsPerUnit - s.Ppu) > 0.001f ||
             (compare && !Matches(polygon.points, s.LocalPath())))
-            throw new InvalidDataException(s.Id + " のSprite、倍率または判定を確認してください。");
+            throw new InvalidDataException(s.AssetName + " のSprite、倍率または判定を確認してください。");
 
         var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
         try
@@ -162,14 +162,14 @@ public static class EnemyHitboxAuthoring
                     Mathf.Min(Mathf.Max(a.y, b.y), Mathf.Max(c.y, d.y))) continue;
                 if (Cross(b - a, c - a) * Cross(b - a, d - a) <= 0 &&
                     Cross(d - c, a - c) * Cross(d - c, b - c) <= 0)
-                    throw new InvalidDataException($"{s.Id} 辺 {i} と {j} が交差");
+                    throw new InvalidDataException($"{s.AssetName} 辺 {i} と {j} が交差");
             }
             int steps = Mathf.CeilToInt(Vector2.Distance(a, b) * 4);
-            if (steps == 0) throw new InvalidDataException(s.Id);
+            if (steps == 0) throw new InvalidDataException(s.AssetName);
             for (int k = 0; k <= steps; k++)
                 CheckPixel(s, common, Vector2.Lerp(a, b, (float)k / steps));
         }
-        if (area <= 0) throw new InvalidDataException(s.Id);
+        if (area <= 0) throw new InvalidDataException(s.AssetName);
 
         for (int y = 0; y < s.Height; y++)
         for (int x = 0; x < s.Width; x++)
@@ -197,7 +197,7 @@ public static class EnemyHitboxAuthoring
                 continue;
             Vector2 nearest = new Vector2(Mathf.Clamp(p.x, x, x + 1), Mathf.Clamp(p.y, y, y + 1));
             if ((nearest - p).sqrMagnitude < 4f)
-                throw new InvalidDataException($"{s.Id} {p} の余白が2px未満");
+                throw new InvalidDataException($"{s.AssetName} {p} の余白が2px未満");
         }
     }
 }

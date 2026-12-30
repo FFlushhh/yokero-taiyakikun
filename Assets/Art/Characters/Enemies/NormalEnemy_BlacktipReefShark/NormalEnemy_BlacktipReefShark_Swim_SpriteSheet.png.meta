@@ -4,28 +4,28 @@ TextureImporter:
   internalIDToNameTable:
   - first:
       213: 6100000000000000000
-    second: Shark_N01_Swim_00
+    second: NormalEnemy_BlacktipReefShark_Swim_00
   - first:
       213: 6100000000000000001
-    second: Shark_N01_Swim_01
+    second: NormalEnemy_BlacktipReefShark_Swim_01
   - first:
       213: 6100000000000000002
-    second: Shark_N01_Swim_02
+    second: NormalEnemy_BlacktipReefShark_Swim_02
   - first:
       213: 6100000000000000003
-    second: Shark_N01_Swim_03
+    second: NormalEnemy_BlacktipReefShark_Swim_03
   - first:
       213: 6100000000000000004
-    second: Shark_N01_Swim_04
+    second: NormalEnemy_BlacktipReefShark_Swim_04
   - first:
       213: 6100000000000000005
-    second: Shark_N01_Swim_05
+    second: NormalEnemy_BlacktipReefShark_Swim_05
   - first:
       213: 6100000000000000006
-    second: Shark_N01_Swim_06
+    second: NormalEnemy_BlacktipReefShark_Swim_06
   - first:
       213: 6100000000000000007
-    second: Shark_N01_Swim_07
+    second: NormalEnemy_BlacktipReefShark_Swim_07
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -72,7 +72,7 @@ TextureImporter:
   spriteMeshType: 0
   alignment: 0
   spritePivot: {x: 0.5, y: 0.5}
-  spritePixelsToUnits: 936.63717
+  spritePixelsToUnits: 936.63715
   spriteBorder: {x: 0, y: 0, z: 0, w: 0}
   spriteGenerateFallbackPhysicsShape: 0
   alphaUsage: 1
@@ -119,11 +119,24 @@ TextureImporter:
     ignorePlatformSupport: 0
     androidETC2FallbackOverride: 0
     forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Shark_N01_Swim_00
+      name: NormalEnemy_BlacktipReefShark_Swim_00
       rect:
         serializedVersion: 2
         x: 0
@@ -133,7 +146,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -141,11 +154,11 @@ TextureImporter:
       spriteID: 00002e94ead87a450800000000000000
       internalID: 6100000000000000000
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Shark_N01_Swim_01
+      name: NormalEnemy_BlacktipReefShark_Swim_01
       rect:
         serializedVersion: 2
         x: 384
@@ -155,7 +168,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -163,11 +176,11 @@ TextureImporter:
       spriteID: 10002e94ead87a450800000000000000
       internalID: 6100000000000000001
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Shark_N01_Swim_02
+      name: NormalEnemy_BlacktipReefShark_Swim_02
       rect:
         serializedVersion: 2
         x: 768
@@ -177,7 +190,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -185,11 +198,11 @@ TextureImporter:
       spriteID: 20002e94ead87a450800000000000000
       internalID: 6100000000000000002
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Shark_N01_Swim_03
+      name: NormalEnemy_BlacktipReefShark_Swim_03
       rect:
         serializedVersion: 2
         x: 1152
@@ -199,7 +212,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -207,11 +220,11 @@ TextureImporter:
       spriteID: 30002e94ead87a450800000000000000
       internalID: 6100000000000000003
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Shark_N01_Swim_04
+      name: NormalEnemy_BlacktipReefShark_Swim_04
       rect:
         serializedVersion: 2
         x: 0
@@ -221,7 +234,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -229,11 +242,11 @@ TextureImporter:
       spriteID: 40002e94ead87a450800000000000000
       internalID: 6100000000000000004
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Shark_N01_Swim_05
+      name: NormalEnemy_BlacktipReefShark_Swim_05
       rect:
         serializedVersion: 2
         x: 384
@@ -243,7 +256,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -251,11 +264,11 @@ TextureImporter:
       spriteID: 50002e94ead87a450800000000000000
       internalID: 6100000000000000005
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Shark_N01_Swim_06
+      name: NormalEnemy_BlacktipReefShark_Swim_06
       rect:
         serializedVersion: 2
         x: 768
@@ -265,7 +278,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -273,11 +286,11 @@ TextureImporter:
       spriteID: 60002e94ead87a450800000000000000
       internalID: 6100000000000000006
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Shark_N01_Swim_07
+      name: NormalEnemy_BlacktipReefShark_Swim_07
       rect:
         serializedVersion: 2
         x: 1152
@@ -287,7 +300,7 @@ TextureImporter:
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
       border: {x: 0, y: 0, z: 0, w: 0}
-      customData:
+      customData: 
       outline: []
       physicsShape: []
       tessellationDetail: -1
@@ -295,17 +308,17 @@ TextureImporter:
       spriteID: 70002e94ead87a450800000000000000
       internalID: 6100000000000000007
       vertices: []
-      indices:
+      indices: 
       edges: []
       weights: []
     outline: []
-    customData:
+    customData: 
     physicsShape: []
     bones: []
     spriteID: 515b9980cb58558bbdab0d38b0dfb0b9
     internalID: 0
     vertices: []
-    indices:
+    indices: 
     edges: []
     weights: []
     secondaryTextures: []
@@ -314,16 +327,16 @@ TextureImporter:
       - key: SpriteEditor.SliceSettings
         value: '{"sliceOnImport":false,"gridCellCount":{"x":1.0,"y":1.0},"gridSpriteSize":{"x":384.0,"y":288.0},"gridSpriteOffset":{"x":0.0,"y":0.0},"gridSpritePadding":{"x":0.0,"y":0.0},"pivot":{"x":0.5,"y":0.5},"pivotPixels":{"x":0.0,"y":0.0},"autoSlicingMethod":0,"spriteAlignment":0,"pivotUnitMode":0,"slicingType":1,"keepEmptyRects":false,"isAlternate":false}'
     nameFileIdTable:
-      Shark_N01_Swim_00: 6100000000000000000
-      Shark_N01_Swim_01: 6100000000000000001
-      Shark_N01_Swim_02: 6100000000000000002
-      Shark_N01_Swim_03: 6100000000000000003
-      Shark_N01_Swim_04: 6100000000000000004
-      Shark_N01_Swim_05: 6100000000000000005
-      Shark_N01_Swim_06: 6100000000000000006
-      Shark_N01_Swim_07: 6100000000000000007
-  mipmapLimitGroupName:
+      NormalEnemy_BlacktipReefShark_Swim_00: 6100000000000000000
+      NormalEnemy_BlacktipReefShark_Swim_01: 6100000000000000001
+      NormalEnemy_BlacktipReefShark_Swim_02: 6100000000000000002
+      NormalEnemy_BlacktipReefShark_Swim_03: 6100000000000000003
+      NormalEnemy_BlacktipReefShark_Swim_04: 6100000000000000004
+      NormalEnemy_BlacktipReefShark_Swim_05: 6100000000000000005
+      NormalEnemy_BlacktipReefShark_Swim_06: 6100000000000000006
+      NormalEnemy_BlacktipReefShark_Swim_07: 6100000000000000007
+  mipmapLimitGroupName: 
   pSDRemoveMatte: 0
-  userData:
-  assetBundleName:
-  assetBundleVariant:
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

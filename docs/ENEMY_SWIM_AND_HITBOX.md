@@ -18,9 +18,16 @@ git diff --cached --stat
 3. 再生前に Tools > Yokero > Enemies > Validate Hitboxes。保存済み判定と全姿勢を読み取り検査する。Apply Validated Hitboxes は設計配列からの再適用専用。両候補の事前検査後に順番に保存する。既存値が許容差内なら保存しない。二度目の実行前後で git diff に変化がないこと。ディスクエラーによる部分保存時は2体まとめて戻す。
 4. 差し戻すときはUnityを閉じ、本パッチ以外の変更がないことを確認し、未コミットなら git apply --reverse --check --index ../Enemy_v8_main.patch の後に --check を外して実行。コミット後は変更一式を git revert する。MainSceneは描画順設定を含む。旧画像、別のLargeEnemy、Player、物理設定、サウンド、Packagesは変更しない。
 
+## 正式素材名
+
+`Assets/Animations/Enemies` と `Assets/Art/Characters/Enemies` の直下には共通の正式素材名をフォルダ名として使う。通常敵（ツマグロ）は `NormalEnemy_BlacktipReefShark`、巨大敵（ノコギリザメ）は `LargeEnemy_Sawshark`。
+Prefab の species は BlacktipReefShark = 0、Sawshark = 1 を維持する。
+素材名に Controller は `.controller`、Clip は `_Swim.anim`、画像は `_Swim_SpriteSheet.png`、分割Spriteは `_Swim_00` ～ `_Swim_07` を付ける。
+上記の旧導入パッチだけでは改名は反映されない。改名後は再スライスせず、Validate Hitboxes と SwimAssets_PreserveOriginalReferences を実行する。
+
 ## 実装と契約
 
-| 対象 | N01 | F02 |
+| 対象 | 通常敵 | 巨大敵 |
 |---|---|---|
 | Prefab | Enemy | LargeEnemyReverse |
 | セル／全体 | 384×288／1536×576 | 768×432／3072×864 |
@@ -33,8 +40,8 @@ git diff --cached --stat
 
 ![緑色が固定判定。左が通常敵、右が巨大敵](ENEMY_HITBOX.png)
 
-- Art/Characters/Enemies の各シートは上段00～03、下段04～07。Multiple、Full Rect、Center、Point、Clamp、sRGB、入力α、透過処理オン、無圧縮、ミップ・読込・自動物理形状なし。最大2048／4096。Animations/Enemies はルートのSpriteのみ8キー、8 samples/s、1秒ループ。AnimatorはNormal、Always Animate、Root Motionなし。Prefabの初期値は1。MainSceneでは有効化順に2から割り当て、F02をN01の手前、Player.Visualを32767に固定。v8では原画の配色を維持するため旧版の色補正を廃止。更新時は2枚のシートをReimportする。
-- EnemySpawnerは演出専用のSystem.Random(1701)を使用。生成タイマーとゲーム用の抽選順序を維持する。F02は初期方向固定、生成フレーム移動なし。水平進入は従来の座標との差だけで約0.117秒遅くなる。これに生成フレームの差が加わり得る。斜行時の角度も変化する。Player欠落時は警告して巨大敵生成を中止する。
+- Art/Characters/Enemies の各シートは上段00～03、下段04～07。Multiple、Full Rect、Center、Point、Clamp、sRGB、入力α、透過処理オン、無圧縮、ミップ・読込・自動物理形状なし。最大2048／4096。Animations/Enemies はルートのSpriteのみ8キー、8 samples/s、1秒ループ。AnimatorはNormal、Always Animate、Root Motionなし。Prefabの初期値は1。MainSceneでは有効化順に2から割り当て、巨大敵を通常敵の手前、Player.Visualを32767に固定。v8では原画の配色を維持するため旧版の色補正を廃止。更新時は2枚のシートをReimportする。
+- EnemySpawnerは演出専用のSystem.Random(1701)を使用。生成タイマーとゲーム用の抽選順序を維持する。巨大敵は初期方向固定、生成フレーム移動なし。水平進入は従来の座標との差だけで約0.117秒遅くなる。これに生成フレームの差が加わり得る。斜行時の角度も変化する。Player欠落時は警告して巨大敵生成を中止する。
 - EnemyController.BeginEntry は生成直後に判定を止め、TryEnableHitboxで口先または吻芯が画面内かつ右端から基準2px以上に達したら一度だけ有効化する。進入待ちも移動と破棄を続ける。判定はルートの回転にのみ追従。左端破棄は透明余白込みのRenderer.boundsを維持。EnemySwimVisualは速度1.5、2、2.5、3、3.5を周期0.75、0.68、0.60、0.55、0.50秒へ区間線形補間し、範囲外は両端に固定。巨大敵は一定。Controller無効化時は泳ぎを止める。
 - Editor/EnemySwim/EnemyHitboxAuthoring.cs に設計頂点を集約。原画座標を ((x−幅/2)/PPU, (高さ/2−y)/PPU) に変換。全8姿勢のα128以上が共通する領域で、内部画素中心と0.25px以下の辺サンプルから透明画素矩形まで2px以上を要求。幾何学上の距離とUnityの物理接触余白は別々に検査する。
 - プレイヤーの移動前CastとTriggerは既存PlayerCollision.ReportEnemyHitへ合流。敵側の連続掃引、更新順変更、追加予告、難度補正は範囲外。特に右端保護が反応時間まで保証するわけではない。

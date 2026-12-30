@@ -119,4 +119,4 @@ Unity Editorで`Assets/Scenes/TitleScene.unity`を開き、Playボタンから�
 
 ## 敵の遊泳と判定
 
-[N01・F02の設定、Editor検査、EditMode・PlayModeと実機検証](ENEMY_SWIM_AND_HITBOX.md)を参照してください。
+[通常敵・巨大敵の設定、Editor検査、EditMode・PlayModeと実機検証](ENEMY_SWIM_AND_HITBOX.md)を参照してください。

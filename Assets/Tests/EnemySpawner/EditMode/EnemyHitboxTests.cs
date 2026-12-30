@@ -17,9 +17,9 @@ public sealed class EnemyHitboxTests
             .GetMethod("Validate").Invoke(null, null);
     }
 
-    [TestCase("Enemy", "N01", 3.5f, 936.63717f, 23, 25429, -5235602998142784945L)]
-    [TestCase("LargeEnemyReverse", "F02", 6.2f, 1548.8968f, 30, 83955, -8850747304647149540L)]
-    public void Root_HasOneApprovedPath(string prefab, string id, float scale, float ppu,
+    [TestCase("Enemy", EnemySwimAssetTests.NormalAssetName, 3.5f, 936.63717f, 23, 25429, -5235602998142784945L)]
+    [TestCase("LargeEnemyReverse", EnemySwimAssetTests.LargeAssetName, 6.2f, 1548.8968f, 30, 83955, -8850747304647149540L)]
+    public void Root_HasOneApprovedPath(string prefab, string assetName, float scale, float ppu,
         int count, int twiceArea, long expected)
     {
         var root = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Prefabs/{prefab}.prefab");
@@ -28,6 +28,8 @@ public sealed class EnemyHitboxTests
         Assert.That(root.transform.localScale, Is.EqualTo(new Vector3(scale, scale, 1)));
         var renderer = root.GetComponent<SpriteRenderer>();
         Assert.That(renderer.enabled && !renderer.flipX && !renderer.flipY, Is.True);
+        Assert.That(renderer.sprite, Is.Not.Null);
+        Assert.That(renderer.sprite.name, Is.EqualTo(assetName + "_Swim_00"));
         Assert.That(renderer.sortingOrder, Is.EqualTo(1));
         Assert.That(renderer.sortingLayerID, Is.Zero);
         Assert.That(renderer.drawMode, Is.EqualTo(SpriteDrawMode.Simple));
@@ -36,12 +38,17 @@ public sealed class EnemyHitboxTests
         Assert.That(animator.cullingMode, Is.EqualTo(AnimatorCullingMode.AlwaysAnimate));
         Assert.That(animator.updateMode, Is.EqualTo(AnimatorUpdateMode.Normal));
         Assert.That(AssetDatabase.GetAssetPath(animator.runtimeAnimatorController),
-            Is.EqualTo($"Assets/Animations/Enemies/{id}/Shark_{id}.controller"));
+            Is.EqualTo($"Assets/Animations/Enemies/{assetName}/{assetName}.controller"));
         Assert.That(root.GetComponent<Rigidbody2D>().bodyType, Is.EqualTo(RigidbodyType2D.Kinematic));
         var polygon = (PolygonCollider2D)root.GetComponentsInChildren<Collider2D>(true).Single(c => c.enabled);
-        if (id == "N01") Assert.That(root.GetComponent<CapsuleCollider2D>().enabled, Is.False);
+        if (assetName == EnemySwimAssetTests.NormalAssetName) Assert.That(root.GetComponent<CapsuleCollider2D>().enabled, Is.False);
         using var visual = new SerializedObject(root.GetComponent("EnemySwimVisual"));
-        Assert.That(visual.FindProperty("species").enumValueIndex, Is.EqualTo(id == "N01" ? 0 : 1));
+        var species = visual.FindProperty("species");
+        bool isNormal = assetName == EnemySwimAssetTests.NormalAssetName;
+        Assert.That(species.intValue, Is.EqualTo(isNormal ? 0 : 1));
+        Assert.That(species.enumValueIndex, Is.EqualTo(isNormal ? 0 : 1));
+        Assert.That(species.enumNames[species.enumValueIndex],
+            Is.EqualTo(isNormal ? "BlacktipReefShark" : "Sawshark"));
         Assert.That(visual.FindProperty("animator").objectReferenceValue, Is.EqualTo(animator));
         Assert.That(visual.FindProperty("hitbox").objectReferenceValue, Is.EqualTo(polygon));
         var path = polygon.points;
