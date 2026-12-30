@@ -42,14 +42,18 @@ public static class EnemyHitboxAuthoring
             new Vector2(198, 185), new Vector2(183, 209), new Vector2(158, 201), new Vector2(117, 203),
             new Vector2(90, 198), new Vector2(70, 179), new Vector2(60, 169)),
         new Spec("LargeEnemy_Sawshark", "LargeEnemyReverse", "be36295d96b2196469e8de5ca47ab2fa", 768, 432, 1548.8968f, 6.2f,
-            new Vector2(71, 245), new Vector2(211, 240), new Vector2(231, 234), new Vector2(258, 204),
-            new Vector2(313, 177), new Vector2(363, 162), new Vector2(407, 166), new Vector2(469, 191),
-            new Vector2(503, 162), new Vector2(511, 161), new Vector2(515, 200), new Vector2(529, 214),
-            new Vector2(581, 228), new Vector2(618, 236), new Vector2(645, 216), new Vector2(652, 215),
-            new Vector2(640, 244), new Vector2(594, 254), new Vector2(535, 277), new Vector2(475, 297),
-            new Vector2(437, 312), new Vector2(431, 325), new Vector2(405, 314), new Vector2(359, 318),
-            new Vector2(301, 310), new Vector2(265, 299), new Vector2(244, 272), new Vector2(226, 258),
-            new Vector2(207, 253), new Vector2(71, 250))
+            new Vector2(71, 242), new Vector2(92, 239), new Vector2(160, 237), new Vector2(221, 232),
+            new Vector2(240, 223), new Vector2(251, 200), new Vector2(272, 186), new Vector2(326, 159),
+            new Vector2(365, 148), new Vector2(394, 150), new Vector2(421, 160), new Vector2(457, 180),
+            new Vector2(495, 145), new Vector2(511, 137), new Vector2(515, 193), new Vector2(529, 214),
+            new Vector2(547, 218), new Vector2(577, 184), new Vector2(584, 215), new Vector2(595, 231),
+            new Vector2(611, 232), new Vector2(629, 207), new Vector2(647, 156), new Vector2(665, 123),
+            new Vector2(655, 192), new Vector2(652, 215), new Vector2(640, 244), new Vector2(625, 253),
+            new Vector2(601, 254), new Vector2(579, 260), new Vector2(536, 280), new Vector2(451, 307),
+            new Vector2(439, 313), new Vector2(440, 332), new Vector2(405, 314), new Vector2(359, 318),
+            new Vector2(298, 315), new Vector2(265, 303), new Vector2(249, 287), new Vector2(241, 270),
+            new Vector2(226, 263), new Vector2(212, 261), new Vector2(149, 257), new Vector2(88, 254),
+            new Vector2(71, 252))
     };
 
     [MenuItem(Menu + "Validate Hitboxes")]
