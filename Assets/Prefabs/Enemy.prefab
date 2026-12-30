@@ -14,6 +14,8 @@ GameObject:
   - component: {fileID: -9206546726974958069}
   - component: {fileID: 7970187287158298727}
   - component: {fileID: 1016642646294721513}
+  - component: {fileID: 8714200101}
+  - component: {fileID: 8714200102}
   m_Layer: 0
   m_Name: Enemy
   m_TagString: Enemy
@@ -85,7 +87,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 1
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 8083739800896886012, guid: 02ee863b34f0e2843bf9e574fc16315a, type: 3}
+  m_Sprite: {fileID: 6100000000000000000, guid: 599b395969f95439bfbb755fafa47c9c, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -224,24 +226,64 @@ PolygonCollider2D:
   m_AutoTiling: 0
   m_Points:
     m_Paths:
-    - - {x: -0.04657937, y: 0.043976486}
-      - {x: -0.075376496, y: 0.027233208}
-      - {x: -0.0949399, y: 0.020519791}
-      - {x: -0.1233084, y: 0.00049786083}
-      - {x: -0.13965705, y: -0.026649876}
-      - {x: -0.12398997, y: -0.049287792}
-      - {x: -0.11106958, y: -0.0622005}
-      - {x: -0.08747104, y: -0.07105854}
-      - {x: -0.024941925, y: -0.08113319}
-      - {x: 0.035564676, y: -0.06853659}
-      - {x: 0.079739004, y: -0.048635613}
-      - {x: 0.10083645, y: -0.03142973}
-      - {x: 0.13767302, y: -0.040028192}
-      - {x: 0.1218079, y: -0.0023700967}
-      - {x: 0.13454401, y: 0.038541898}
-      - {x: 0.10901389, y: 0.037958294}
-      - {x: 0.07199514, y: 0.008333427}
-      - {x: 0.008126304, y: 0.041921146}
-      - {x: 0.01867719, y: 0.08336451}
-      - {x: -0.02037412, y: 0.08496259}
+    - - {x: -0.140929705, y: -0.016014739}
+      - {x: -0.118509070, y: 0.010676493}
+      - {x: -0.091817838, y: 0.026691232}
+      - {x: -0.058720710, y: 0.032029478}
+      - {x: -0.022420635, y: 0.026691232}
+      - {x: -0.002135299, y: 0.046976568}
+      - {x: 0.003202948, y: 0.046976568}
+      - {x: 0.006405896, y: 0.020285336}
+      - {x: 0.020285336, y: 0.006405896}
+      - {x: 0.045908919, y: -0.006405896}
+      - {x: 0.074735450, y: -0.009608844}
+      - {x: 0.095020786, y: -0.001067649}
+      - {x: 0.101426682, y: -0.001067649}
+      - {x: 0.100359032, y: -0.022420635}
+      - {x: 0.092885487, y: -0.022420635}
+      - {x: 0.049111867, y: -0.023488284}
+      - {x: 0.006405896, y: -0.043773620}
+      - {x: -0.009608844, y: -0.069397203}
+      - {x: -0.036300076, y: -0.060856009}
+      - {x: -0.080073696, y: -0.062991308}
+      - {x: -0.108900227, y: -0.057653061}
+      - {x: -0.130253212, y: -0.037367725}
+      - {x: -0.140929705, y: -0.026691232}
   m_UseDelaunayMesh: 1
+--- !u!95 &8714200101
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7597086244662404397}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 0a6bb34da4b05d0e8ab8985cfd111b52, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage:
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &8714200102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7597086244662404397}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ddce0545dbd854dea30e0c4bd89bd43f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  animator: {fileID: 8714200101}
+  hitbox: {fileID: 1016642646294721513}
+  species: 0

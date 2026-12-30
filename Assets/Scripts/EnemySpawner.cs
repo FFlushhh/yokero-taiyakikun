@@ -29,6 +29,8 @@ public class EnemySpawner : MonoBehaviour
     private float _largeEnemyTimer = 0f;   
     private GameManager _gameManager;
 
+    // 演出の抽選で出現数・座標・速度の乱数列を変えない。
+    private readonly System.Random _phases = new System.Random(1701);
     private Camera _mainCamera;
     [SerializeField] private AudioSource _LargeEnemySpawnSE;
 
@@ -142,6 +144,7 @@ public class EnemySpawner : MonoBehaviour
                 player,
                 null
             );
+            ec.BeginEntry(_mainCamera, false, _phases.Next(8));
         }
     }
 
@@ -160,27 +163,23 @@ public class EnemySpawner : MonoBehaviour
         float margin = 0.5f;
 
         float y = Random.Range(min.y + margin, max.y - margin);
-        float spawnX = max.x + margin;
+        float spawnX = max.x + 1.55f;
 
         Vector3 spawnPos = new Vector3(spawnX, y, 0f);
-        GameObject enemy = Instantiate(largeEnemyPrefab, spawnPos, Quaternion.identity);
-
-        // enemy.transform.SetParent(transform); // 必要なら親を set
-
-        EnemyController ec = enemy.GetComponent<EnemyController>();
-        if (ec != null)
+        // 全姿勢で吻まで画面外に収め、この位置から一度だけ狙う。
+        if (!player)
         {
-            // プレイヤーへ向かう固定方向（大型敵の直進）
-            Vector3 toPlayer = (player.position - spawnPos).normalized;
+            Debug.LogWarning("SpawnLargeEnemy: Player が見つかりません。", this);
+            return;
+        }
 
-            ec.InitializeSettings(
-                largeBaseSpeed,
-                0f,
-                0f,
-                0f,
-                player,
-                toPlayer
-            );
+        Vector3 toPlayer = (player.position - spawnPos).normalized;
+        float angle = Mathf.Atan2(toPlayer.y, toPlayer.x) * Mathf.Rad2Deg + 180f;
+        GameObject enemy = Instantiate(largeEnemyPrefab, spawnPos, Quaternion.Euler(0f, 0f, angle));
+        if (enemy.TryGetComponent(out EnemyController ec))
+        {
+            ec.InitializeSettings(largeBaseSpeed, 0f, 0f, 0f, player, toPlayer);
+            ec.BeginEntry(_mainCamera, true, _phases.Next(8));
         }
     }
 }
