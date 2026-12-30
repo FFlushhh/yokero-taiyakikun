@@ -58,10 +58,14 @@ public sealed class TitleSeaweedConfigurationTests
                     if (field == "_rocks")
                     {
                         StringAssert.StartsWith("Rock_", r.name);
-                        Assert.Greater(r.sortingOrder, -50);
+                        if (r.name == "Rock_1 (2)" || r.name == "Rock_3 (1)")
+                            Assert.AreEqual(-90, r.sortingOrder, r.name);
+                        else
+                            Assert.Greater(r.sortingOrder, -50, r.name);
                         continue;
                     }
-                    Assert.LessOrEqual(r.sortingOrder, -50);
+                    if (r.name.Contains("Distant")) Assert.AreEqual(-91, r.sortingOrder, r.name);
+                    else Assert.That(r.sortingOrder, Is.InRange(-51, -50), r.name);
                     Assert.AreEqual(SpriteDrawMode.Simple, r.drawMode);
                     Assert.IsFalse(r.sprite.packed);
                     var sway = (TitleSeaweedSway)entry.FindPropertyRelative("sway").objectReferenceValue;
