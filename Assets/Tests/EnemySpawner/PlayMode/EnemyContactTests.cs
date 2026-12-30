@@ -229,6 +229,8 @@ public sealed class EnemyContactTests
     {
         Vector2[] points = large
             ? new[] { new Vector2(120,247), new Vector2(330,240), new Vector2(600,242),
+                // 吻の上縁、背中、尾の付け根。旧形状では判定の外にあった。
+                new Vector2(155,240), new Vector2(360,155), new Vector2(646,185),
                 new Vector2(170,285), new Vector2(125,232), new Vector2(530,145) }
             : new[] { new Vector2(80,163), new Vector2(135,150), new Vector2(258,159),
                 new Vector2(205,80), new Vector2(310,100), new Vector2(190,220) };
@@ -238,7 +240,7 @@ public sealed class EnemyContactTests
             Vector2 p = Vector2.Scale(points[i] - pivot, new Vector2(1,-1));
             Vector2 world = poly.transform.TransformPoint(p / (large ? 1548.8968f : 936.63717f));
             foreach (Vector2 d in new[] { Vector2.zero, Vector2.up, Vector2.down, Vector2.left, Vector2.right })
-                Assert.That(poly.OverlapPoint(world + d * (0.25f / 108f)), Is.EqualTo(i < 3), points[i].ToString());
+                Assert.That(poly.OverlapPoint(world + d * (0.25f / 108f)), Is.EqualTo(i < (large ? 6 : 3)), points[i].ToString());
         }
     }
 
