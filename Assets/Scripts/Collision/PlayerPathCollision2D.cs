@@ -81,16 +81,22 @@ namespace Yokero.Collision
         private static float ContactDistance(
             Collider2D source, Collider2D target, Vector2 direction, float distance)
         {
-            Vector2 start = source.transform.position;
-            float angle = source.transform.eulerAngles.z;
-            Vector2 other = target.transform.position;
-            float otherAngle = target.transform.eulerAngles.z;
+            // 位置指定のDistanceは両方にRigidbody2Dが必要。静的な相手にはCast結果を使う。
+            var body = source.attachedRigidbody;
+            var otherBody = target.attachedRigidbody;
+            if (distance <= 0f || !body || !otherBody)
+                return distance;
+
+            Vector2 start = body.position;
+            float angle = body.rotation;
+            Vector2 other = otherBody.position;
+            float otherAngle = otherBody.rotation;
 
             bool Overlaps(float travel) => Physics2D.Distance(
                 source, start + direction * travel, angle,
                 target, other, otherAngle).isOverlapped;
 
-            if (distance <= 0f || !Overlaps(distance))
+            if (!Overlaps(distance))
                 return distance;
 
             // Transformを途中で変更せず、移動経路上の非重複位置を探す。
