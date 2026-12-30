@@ -14,8 +14,10 @@ public sealed class UnderwaterClickController : MonoBehaviour
     [SerializeField] private Canvas _titleDisplay;
     [SerializeField] private TitleBubblePopController _bubblePopController;
     [SerializeField] private ResultManager _resultManager;
+    [SerializeField] private TitleFishInteraction _fish;
     [SerializeField] private TitleSeaweedInteraction _seaweed;
 
+    private System.Func<Vector2, bool> _uiFilter;
     private UnderwaterClickEffect _effect;
     private RectTransform _root;
     private EventSystem _events;
@@ -29,6 +31,7 @@ public sealed class UnderwaterClickController : MonoBehaviour
 
     private void Awake()
     {
+        _uiFilter = HitsUi;
         _effect = GetComponent<UnderwaterClickEffect>();
         _root = transform as RectTransform;
         if (!_root || !_canvas || (IsTitle
@@ -60,6 +63,7 @@ public sealed class UnderwaterClickController : MonoBehaviour
         _wasOpen = false;
         if (_effect) _effect.Clear();
         if (IsTitle && _seaweed) _seaweed.ClearReactions();
+        if (IsTitle && _fish) _fish.ClearReactions();
         if (IsTitle && _canvas && _canvas != _titleDisplay) _canvas.enabled = false;
     }
 
@@ -166,7 +170,8 @@ public sealed class UnderwaterClickController : MonoBehaviour
             ((_bubblePopController.LastPopFrame == Time.frameCount &&
               Near(point, _bubblePopController.LastPopPoint)) || _bubblePopController.IsBubbleAt(point))) return;
 
-        if (IsTitle && _seaweed) _seaweed.TryReact(camera, point, touch);
+        if (IsTitle && _seaweed)
+            _seaweed.TryReact(camera, point, touch, _fish, _uiFilter);
         _effect.Play(local);
     }
 
