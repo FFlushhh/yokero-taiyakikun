@@ -58,6 +58,7 @@ public class PlayerController : MonoBehaviour
     private Vector2 _previousScreenPosition;
     private Vector2 _directionAnchorScreen;
     private Vector2 _filteredVelocity;
+    private Vector2 _lastMovement;
 
     private float _currentAngle;
     private float _targetAngle;
@@ -154,6 +155,10 @@ public class PlayerController : MonoBehaviour
         // 移動前に経路上の敵との衝突を確認する。
         Vector2 movement =
             (Vector2)(targetPosition - transform.position);
+
+        // 敵側の移動やTriggerで停止した場合も、最後の進行方向を使う。
+        if (movement.sqrMagnitude > 0.000001f)
+            _lastMovement = movement;
 
         if (PlayerPathCollision2D.TryGetContactMovement(
             _collisionCollider,
@@ -279,6 +284,22 @@ public class PlayerController : MonoBehaviour
             Mathf.Infinity,
             deltaTime);
 
+        ApplyVisualAngle();
+    }
+
+    public void StopOnHit()
+    {
+        if (_visualTransform != null && _lastMovement.sqrMagnitude > 0f)
+        {
+            // 停止後は補間が進まないため、最終フレームだけ直接合わせる。
+            _currentAngle = Mathf.Atan2(_lastMovement.y, _lastMovement.x) * Mathf.Rad2Deg;
+            ApplyVisualAngle();
+        }
+        SetMovementEnabled(false);
+    }
+
+    private void ApplyVisualAngle()
+    {
         // 連続した角度をそのまま使う。
         // 左右反転に合わせて180度加算しない。
         _visualTransform.localRotation =
@@ -326,6 +347,7 @@ public class PlayerController : MonoBehaviour
         _previousScreenPosition = screenPosition;
         _directionAnchorScreen = screenPosition;
         _filteredVelocity = Vector2.zero;
+        _lastMovement = Vector2.zero;
 
         _targetAngle = _currentAngle;
         _angularVelocity = 0f;

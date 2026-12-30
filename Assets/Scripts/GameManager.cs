@@ -352,7 +352,7 @@ public class GameManager : MonoBehaviour
         // プレイヤー操作を停止する。
         if (_playerController != null)
         {
-            _playerController.SetMovementEnabled(false);
+            _playerController.StopOnHit();
         }
 
         // 既に出現している敵の移動を停止する。

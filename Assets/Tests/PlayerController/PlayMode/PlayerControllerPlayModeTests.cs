@@ -352,6 +352,20 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
             Is.EqualTo(0f).Within(0.001f));
     }
 
+    [Test]
+    public void StopOnHit_AfterMouseStops_KeepsLastDiagonalDirection()
+    {
+        Vector2 target = GetScreenCenter() + new Vector2(-40f, 40f);
+        MoveMouseAndUpdate(target);
+        MoveMouseAndUpdate(target);
+        InvokeController("StopOnHit");
+
+        Assert.That(Vector3.Angle(_visualObject.transform.right,
+            new Vector3(-1f, 1f, 0f)), Is.LessThan(0.1f));
+        Assert.IsTrue(_spriteRenderer.flipY);
+        Assert.That(_playerObject.transform.rotation, Is.EqualTo(Quaternion.identity));
+    }
+
     [UnityTest]
     public System.Collections.IEnumerator EnemyHit_FreezesBeforeGameOver()
     {
@@ -365,6 +379,9 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
             Type.GetType("GameOverTransition, Assembly-CSharp", true));
         SetField(manager, "_gameOverTransition", transition);
         SetField(manager, "_gameStarted", true);
+        SetField(manager, "_playerController", _controller);
+        SetField(_controller, "_currentAngle", 180f);
+        _visualObject.transform.localRotation = Quaternion.Euler(0, 0, 180f);
         SetField(_playerCollision, "gameManager", manager);
         LogAssert.Expect(LogType.Warning,
             "GameManager: PlayerまたはMain Cameraが見つかりません。");
@@ -381,6 +398,7 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
             InputSystem.Update();
             InvokeController("Update");
             Vector3 contact = _playerObject.transform.position;
+            Assert.That(_visualObject.transform.right.x, Is.GreaterThan(0.999f));
             Assert.That(contact.x, Is.EqualTo(1.7f).Within(0.03f));
             Assert.IsFalse((bool)gameOver.GetValue(manager));
 
