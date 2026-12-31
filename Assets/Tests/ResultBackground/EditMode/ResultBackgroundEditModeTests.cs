@@ -385,9 +385,44 @@ public sealed class ResultBackgroundEditModeTests
     // テスト用補助メソッド
     // ----------------------------------------
 
+    private static readonly Type Record = Type.GetType("SurvivalRecord, Assembly-CSharp", true);
+
+    private static int ToCentiseconds(float seconds) =>
+        (int)Record.GetMethod("ToCentiseconds", BindingFlags.Static | BindingFlags.NonPublic)
+            .Invoke(null, new object[] { seconds });
+
+    [TestCase(-1f, 0, "0.00")]
+    [TestCase(0.53f, 53, "0.53")]
+    [TestCase(59.99f, 5999, "59.99")]
+    [TestCase(59.996f, 5999, "59.99")]
+    [TestCase(59.999f, 5999, "59.99")]
+    [TestCase(60f, 6000, "60.00")]
+    [TestCase(179.99f, 17999, "179.99")]
+    [TestCase(180f, 18000, "180.00")]
+    [TestCase(181f, 18000, "180.00")]
+    public void Record_TruncatesAndCapsBeforeFormatting(float seconds, int expected, string text)
+    {
+        int score = ToCentiseconds(seconds);
+        Assert.That(score, Is.EqualTo(expected));
+        Assert.That(Record.GetMethod("Format", BindingFlags.Static | BindingFlags.NonPublic)
+            .Invoke(null, new object[] { score }), Is.EqualTo(text));
+    }
+
+    [Test]
+    public void Record_PreservesEveryCentisecondBoundary()
+    {
+        for (int i = 0; i <= 18000; i++)
+        {
+            float boundary = (float)(i / 100d);
+            Assert.That(ToCentiseconds(boundary), Is.EqualTo(i));
+            if (i > 0)
+                Assert.That(ToCentiseconds(boundary - 0.0001f), Is.EqualTo(i - 1));
+        }
+    }
+
     private void ApplySurvivalTime(float survivalTime)
     {
-        SetField("_lastTime", survivalTime);
+        SetField("_lastTime", ToCentiseconds(survivalTime));
 
         _updateBackgroundMethod.Invoke(
             _resultManager, null);

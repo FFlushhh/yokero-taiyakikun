@@ -32,15 +32,15 @@ public sealed class GameOverTransitionAudioTests
             var clear = (AudioClip)type.GetField("_gameClearClip", Members).GetValue(transition);
             var duration = (float)type.GetField("_transitionDuration", Members).GetValue(transition);
             MethodInfo select = type.GetMethod("SelectClip", Members);
-            AudioClip Select(float seconds) =>
-                (AudioClip)select.Invoke(transition, new object[] { seconds });
+            AudioClip Select(int centiseconds) =>
+                (AudioClip)select.Invoke(transition, new object[] { centiseconds });
 
             Assert.That(source.clip, Is.Not.Null);
             Assert.That(clear, Is.Not.Null.And.Not.SameAs(source.clip));
             Assert.That(clear.length, Is.GreaterThan(0f).And.LessThanOrEqualTo(duration));
-            Assert.That(Select(59.999f), Is.SameAs(source.clip));
-            Assert.That(Select(60f), Is.SameAs(clear));
-            Assert.That(Select(60.001f), Is.SameAs(clear));
+            Assert.That(Select(5999), Is.SameAs(source.clip));
+            Assert.That(Select(6000), Is.SameAs(clear));
+            Assert.That(Select(6001), Is.SameAs(clear));
         }
         finally
         {

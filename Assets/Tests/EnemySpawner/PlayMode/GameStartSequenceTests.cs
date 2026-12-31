@@ -70,7 +70,7 @@ public sealed class GameStartSequenceTests : MainSceneInputFixture
         CheckLayers(layers, gain, 0f);
         Assert.That(ready.text, Is.EqualTo("スタート！"));
         Assert.That(ready.color.a, Is.EqualTo(1f));
-        Assert.That(clock.text, Does.Contain(0f.ToString("F2")));
+        Assert.That(clock.text, Does.Contain("0.00"));
         Assert.IsTrue(SwimTest.Read<bool>(_control, "_movementEnabled"));
         Assert.That(_control.transform.position.y, Is.GreaterThan(0f));
         Assert.That(SwimTest.Read<float>(spawner, "_timer"), Is.EqualTo(Time.deltaTime));

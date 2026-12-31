@@ -355,6 +355,7 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
             Type.GetType("GameOverTransition, Assembly-CSharp", true));
         SetField(manager, "_gameOverTransition", transition);
         SetField(manager, "_gameStarted", true);
+        SetField(manager, "_startTime", Time.time);
         SetField(manager, "_playerController", _controller);
         SetField(_playerCollision, "gameManager", manager);
         LogAssert.Expect(LogType.Warning,
@@ -362,9 +363,9 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
         _gameManagerObject.SetActive(true);
         CreateEnemy(new Vector3(2f, 0f, 0f), new Vector2(0.2f, 0.5f));
 
-        const string key = "V3_LastSurvivalTime";
+        const string key = "V4_LastSurvivalTime";
         bool hadScore = PlayerPrefs.HasKey(key);
-        float previousScore = PlayerPrefs.GetFloat(key);
+        int previousScore = PlayerPrefs.GetInt(key);
         var gameOver = manager.GetType().GetProperty("GameOver");
         try
         {
@@ -390,7 +391,7 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
         finally
         {
             if (hadScore)
-                PlayerPrefs.SetFloat(key, previousScore);
+                PlayerPrefs.SetInt(key, previousScore);
             else
                 PlayerPrefs.DeleteKey(key);
             PlayerPrefs.Save();
