@@ -507,7 +507,7 @@ public sealed class ResultSceneConfigurationTests
     }
 
     [Test]
-    public void ResultLayout_UsesEqualColumnAndHeadingGaps()
+    public void ResultLayout_CentersRecordGroupBesideRankingWithEqualColumnGaps()
     {
         var canvas = FindUniqueObject("Canvas").GetComponent<RectTransform>();
         Rect Bounds(string name)
@@ -525,14 +525,18 @@ public sealed class ResultSceneConfigurationTests
         Assert.That(retry.xMin - canvas.rect.xMin, Is.EqualTo(gap).Within(0.01f));
         Assert.That(canvas.rect.xMax - title.xMax, Is.EqualTo(gap).Within(0.01f));
 
-        // 1行の記録と5行のランキングは、見出しから内容の上端までの間隔を揃える。
+        // 左は小見出しと秒数、右は見出しと5行の一覧を一組として中央を揃える。
+        Rect recordLabel = Bounds("SurvivalTimeLabel");
         Rect record = Bounds("SurvivalTimeText");
+        Rect rankingLabel = Bounds("RankingLabel");
         Rect scores = Bounds("RankingText");
-        float recordGap = Bounds("SurvivalTimeLabel").yMin - record.yMax;
-        float rankingGap = Bounds("RankingLabel").yMin - scores.yMax;
-        Assert.That(recordGap, Is.EqualTo(rankingGap).Within(0.01f));
-        Assert.That(rankingGap, Is.GreaterThan(0f).And.LessThan(scores.yMin - title.yMax));
-        Assert.That(record.center.y, Is.GreaterThan(scores.center.y));
+        float recordGap = recordLabel.yMin - record.yMax;
+        float rankingGap = rankingLabel.yMin - scores.yMax;
+        Assert.That(recordGap, Is.GreaterThan(0f).And.LessThan(rankingGap));
+        Assert.That(rankingGap, Is.LessThan(scores.yMin - title.yMax));
+        float recordCenter = (recordLabel.yMax + record.yMin) * 0.5f;
+        float rankingCenter = (rankingLabel.yMax + scores.yMin) * 0.5f;
+        Assert.That(recordCenter, Is.EqualTo(rankingCenter).Within(0.01f));
     }
 
     [TestCase("_retryButton")]
@@ -548,7 +552,7 @@ public sealed class ResultSceneConfigurationTests
     }
 
     [Test]
-    public void ResultHeadings_HaveMatchingHeightAndStyle()
+    public void RecordLabel_IsSmallerThanRankingHeadingAndTime()
     {
         TMP_Text record = FindUniqueObject("SurvivalTimeLabel")
             .GetComponent<TMP_Text>();
@@ -557,17 +561,10 @@ public sealed class ResultSceneConfigurationTests
 
         Assert.That(record, Is.Not.Null);
         Assert.That(ranking, Is.Not.Null);
-        Assert.That(record.fontSize, Is.EqualTo(ranking.fontSize));
+        var time = (TMP_Text)GetField("_survivalTimeText");
+        Assert.That(record.fontSize, Is.LessThan(ranking.fontSize));
+        Assert.That(record.fontSize, Is.LessThan(time.fontSize));
         Assert.That(record.color, Is.EqualTo(ranking.color));
-        Assert.That(record.verticalAlignment,
-            Is.EqualTo(ranking.verticalAlignment));
-
-        RectTransform canvas = record.GetComponentInParent<Canvas>()
-            .GetComponent<RectTransform>();
-        Assert.That(
-            canvas.InverseTransformPoint(record.rectTransform.position).y,
-            Is.EqualTo(canvas.InverseTransformPoint(
-                ranking.rectTransform.position).y).Within(0.01f));
     }
 
     // ----------------------------------------
