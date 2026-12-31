@@ -474,36 +474,85 @@ public sealed class ResultSceneConfigurationTests
     }
 
     [Test]
-    public void RankingLabel_IsCenteredInScoreColumn()
+    public void ResultColumns_AlignTimeAndRankingWithButtons()
     {
-        TMP_Text ranking = GetField("_rankingText") as TMP_Text;
-        Assert.That(ranking, Is.Not.Null);
+        var record = (TMP_Text)GetField("_survivalTimeText");
+        var ranking = (TMP_Text)GetField("_rankingText");
+        var retry = (Button)GetField("_retryButton");
+        var title = (Button)GetField("_backToTitleButton");
+        var canvas = (RectTransform)record.GetComponentInParent<Canvas>().transform;
 
-        TMP_Text label = FindUniqueObject("RankingLabel")
-            .GetComponent<TMP_Text>();
-        Assert.That(label, Is.Not.Null);
+        Vector2 Center(RectTransform rect) =>
+            (Vector2)canvas.InverseTransformPoint(rect.TransformPoint(rect.rect.center))
+            - canvas.rect.center;
 
-        RectTransform labelRect = label.rectTransform;
-        RectTransform rankingRect = ranking.rectTransform;
+        Vector2 left = Center(record.rectTransform);
+        var rankingLabel = FindUniqueObject("RankingLabel").GetComponent<TMP_Text>();
+        Vector2 right = Center(rankingLabel.rectTransform);
+        Vector2 retryCenter = Center((RectTransform)retry.transform);
+        Vector2 titleCenter = Center((RectTransform)title.transform);
 
-        Assert.That(label.horizontalAlignment,
+        Assert.That(left.x, Is.EqualTo(-right.x).Within(0.01f));
+        Assert.That(record.horizontalAlignment, Is.EqualTo(HorizontalAlignmentOptions.Center));
+        Assert.That(retryCenter.x, Is.EqualTo(left.x).Within(0.01f));
+        Assert.That(titleCenter.x, Is.EqualTo(right.x).Within(0.01f));
+        Assert.That(retryCenter.y, Is.EqualTo(titleCenter.y).Within(0.01f));
+
+        Assert.That(ranking.horizontalAlignment, Is.EqualTo(HorizontalAlignmentOptions.Center));
+        Assert.That(rankingLabel.horizontalAlignment,
             Is.EqualTo(HorizontalAlignmentOptions.Center));
-        Assert.That(ranking.horizontalAlignment,
-            Is.EqualTo(HorizontalAlignmentOptions.Left));
-        Assert.That(labelRect.anchorMin, Is.EqualTo(rankingRect.anchorMin));
-        Assert.That(labelRect.anchorMax, Is.EqualTo(rankingRect.anchorMax));
-        Assert.That(labelRect.pivot, Is.EqualTo(rankingRect.pivot));
-        Assert.That(labelRect.anchoredPosition.x,
-            Is.EqualTo(rankingRect.anchoredPosition.x).Within(0.001f));
-
-        // ランクイン表記用の領域を見出しの中央揃えに含めない。
-        Assert.That(labelRect.rect.width,
-            Is.LessThan(rankingRect.rect.width));
-        Assert.That(labelRect.rect.width, Is.EqualTo(376f).Within(0.01f));
+        Assert.That(Center(ranking.rectTransform).x, Is.EqualTo(titleCenter.x).Within(0.01f));
+        Assert.That(record.verticalAlignment, Is.EqualTo(VerticalAlignmentOptions.Middle));
+        Assert.That(ranking.verticalAlignment, Is.EqualTo(VerticalAlignmentOptions.Middle));
     }
 
     [Test]
-    public void ResultHeadings_HaveMatchingHeightAndStyle()
+    public void ResultLayout_CentersRecordGroupBesideRankingWithEqualColumnGaps()
+    {
+        var canvas = FindUniqueObject("Canvas").GetComponent<RectTransform>();
+        Rect Bounds(string name)
+        {
+            var rect = FindUniqueObject(name).GetComponent<RectTransform>();
+            Vector2 min = canvas.InverseTransformPoint(rect.TransformPoint(rect.rect.min));
+            Vector2 max = canvas.InverseTransformPoint(rect.TransformPoint(rect.rect.max));
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        // ボタンの幅を除いた残りを左端・列間・右端に三等分する。
+        Rect retry = Bounds("RetryButton");
+        Rect title = Bounds("BackToTitleButton");
+        float gap = title.xMin - retry.xMax;
+        Assert.That(retry.xMin - canvas.rect.xMin, Is.EqualTo(gap).Within(0.01f));
+        Assert.That(canvas.rect.xMax - title.xMax, Is.EqualTo(gap).Within(0.01f));
+
+        // 左は小見出しと秒数、右は見出しと5行の一覧を一組として中央を揃える。
+        Rect recordLabel = Bounds("SurvivalTimeLabel");
+        Rect record = Bounds("SurvivalTimeText");
+        Rect rankingLabel = Bounds("RankingLabel");
+        Rect scores = Bounds("RankingText");
+        float recordGap = recordLabel.yMin - record.yMax;
+        float rankingGap = rankingLabel.yMin - scores.yMax;
+        Assert.That(recordGap, Is.GreaterThan(0f).And.LessThan(rankingGap));
+        Assert.That(rankingGap, Is.LessThan(scores.yMin - title.yMax));
+        float recordCenter = (recordLabel.yMax + record.yMin) * 0.5f;
+        float rankingCenter = (rankingLabel.yMax + scores.yMin) * 0.5f;
+        Assert.That(recordCenter, Is.EqualTo(rankingCenter).Within(0.01f));
+    }
+
+    [TestCase("_retryButton")]
+    [TestCase("_backToTitleButton")]
+    public void ResultButtons_KeepHeightAndSize(string fieldName)
+    {
+        var button = (Button)GetField(fieldName);
+        var rect = (RectTransform)button.transform;
+        Assert.That(rect.anchoredPosition.y, Is.EqualTo(-300f));
+        Assert.That(rect.sizeDelta, Is.EqualTo(new Vector2(160f, 30f)));
+        Assert.That(rect.localScale, Is.EqualTo(new Vector3(3f, 3f, 1f)));
+        Assert.That(button.image.preserveAspect, Is.False);
+    }
+
+    [Test]
+    public void RecordLabel_IsLeftAlignedAndSmallerThanRankingHeadingAndTime()
     {
         TMP_Text record = FindUniqueObject("SurvivalTimeLabel")
             .GetComponent<TMP_Text>();
@@ -512,17 +561,13 @@ public sealed class ResultSceneConfigurationTests
 
         Assert.That(record, Is.Not.Null);
         Assert.That(ranking, Is.Not.Null);
-        Assert.That(record.fontSize, Is.EqualTo(ranking.fontSize));
+        var time = (TMP_Text)GetField("_survivalTimeText");
+        Assert.That(GetField("_survivalTimeLabel"), Is.SameAs(record));
+        Assert.That(record.horizontalAlignment, Is.EqualTo(HorizontalAlignmentOptions.Left));
+        Assert.That(record.rectTransform.pivot.x, Is.Zero);
+        Assert.That(record.fontSize, Is.LessThan(ranking.fontSize));
+        Assert.That(record.fontSize, Is.LessThan(time.fontSize));
         Assert.That(record.color, Is.EqualTo(ranking.color));
-        Assert.That(record.verticalAlignment,
-            Is.EqualTo(ranking.verticalAlignment));
-
-        RectTransform canvas = record.GetComponentInParent<Canvas>()
-            .GetComponent<RectTransform>();
-        Assert.That(
-            canvas.InverseTransformPoint(record.rectTransform.position).y,
-            Is.EqualTo(canvas.InverseTransformPoint(
-                ranking.rectTransform.position).y).Within(0.01f));
     }
 
     // ----------------------------------------

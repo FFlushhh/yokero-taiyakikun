@@ -36,6 +36,8 @@ public sealed class ResultManager : MonoBehaviour
     [SerializeField] private GameObject _survivalTimePanel;
     [SerializeField] private GameObject _rankingPanel;
 
+    [SerializeField] private TMP_Text _survivalTimeLabel;
+
     [FormerlySerializedAs("survivalTimeText")]
     [SerializeField] private TMP_Text _survivalTimeText;
 
@@ -220,6 +222,7 @@ public sealed class ResultManager : MonoBehaviour
     {
         if (_survivalTimePanel != null &&
             _rankingPanel != null &&
+            _survivalTimeLabel != null &&
             _survivalTimeText != null &&
             _rankingText != null &&
             _retryButton != null &&
@@ -236,10 +239,21 @@ public sealed class ResultManager : MonoBehaviour
         return false;
     }
 
+    private void UpdateSurvivalTimeDisplay()
+    {
+        _survivalTimeText.text = $"{_lastTime:F2}秒";
+
+        // 秒数の桁数にかかわらず、小見出しの幅の1/4を秒数の左端から出す。
+        float timeWidth = _survivalTimeText.GetPreferredValues(_survivalTimeText.text).x;
+        float labelWidth = _survivalTimeLabel.GetPreferredValues(_survivalTimeLabel.text).x;
+        RectTransform label = _survivalTimeLabel.rectTransform;
+        label.anchoredPosition = new Vector2(
+            -timeWidth * 0.5f - labelWidth * 0.25f, label.anchoredPosition.y);
+    }
+
     private void InitializePresentationUI()
     {
-        _survivalTimeText.text =
-            $"{_lastTime:F2}秒";
+        UpdateSurvivalTimeDisplay();
 
         _rankingText.alpha = 1f;
 
@@ -557,6 +571,7 @@ public sealed class ResultManager : MonoBehaviour
 
     private void UpdateRankingDisplay()
     {
+        const string rankBadge = " <size=50%>ランクイン！</size>";
         StringBuilder builder = new StringBuilder(256);
 
         for (int i = 0; i < RankingCount; i++)
@@ -565,7 +580,9 @@ public sealed class ResultManager : MonoBehaviour
 
             if (isNewRank)
             {
-                builder.Append("<color=#FFD700>");
+                // 中央揃えでも順位とタイムが動かないよう、右の表記と同じ幅を左に空ける。
+                int badgeWidth = Mathf.RoundToInt(_rankingText.GetPreferredValues(rankBadge).x);
+                builder.Append($"<space={badgeWidth}><color=#FFD700>");
             }
 
             builder.Append(
@@ -574,7 +591,7 @@ public sealed class ResultManager : MonoBehaviour
 
             if (isNewRank)
             {
-                builder.Append(" <size=50%>ランクイン！</size></color>");
+                builder.Append(rankBadge).Append("</color>");
             }
 
             if (i < RankingCount - 1)
