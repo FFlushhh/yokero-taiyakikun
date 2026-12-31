@@ -104,6 +104,8 @@ public sealed class BubbleTransitionConfigurationTests
             Assert.That(serialized.FindProperty("_bubbleTransitionSettings").objectReferenceValue,
                 Is.EqualTo(_settings));
 
+            AssertSingleDiveSound(scene, serialized);
+
             if (sceneName == "TitleScene")
             {
                 var source = (AudioSource)serialized.FindProperty("_bgm").objectReferenceValue;
@@ -128,6 +130,27 @@ public sealed class BubbleTransitionConfigurationTests
         {
             EditorSceneManager.ClosePreviewScene(scene);
         }
+    }
+
+    private static void AssertSingleDiveSound(Scene scene, SerializedObject manager)
+    {
+        Assert.That(manager.FindProperty("_startSound"), Is.Null);
+        var dive = (Component)manager.FindProperty("_diveTransition").objectReferenceValue;
+        Assert.That(dive, Is.Not.Null);
+        Assert.That(dive.gameObject.scene, Is.EqualTo(scene));
+        using var transition = new SerializedObject(dive);
+        var source = (AudioSource)transition.FindProperty("_diveSE").objectReferenceValue;
+        Assert.That(source, Is.Not.Null);
+        Assert.That(source.clip, Is.Not.Null);
+        Assert.That(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(source.clip)),
+            Is.EqualTo("7502278d7e106864d8e6d45330751bdb"));
+        Assert.That(source.playOnAwake, Is.False);
+        Assert.That(source.loop, Is.False);
+
+        var sources = scene.GetRootGameObjects()
+            .SelectMany(root => root.GetComponentsInChildren<AudioSource>(true))
+            .Where(audio => audio.clip == source.clip);
+        Assert.That(sources, Is.EqualTo(new[] { source }), "潜水音はダイブ演出にだけ設定します。");
     }
 
     [Test]

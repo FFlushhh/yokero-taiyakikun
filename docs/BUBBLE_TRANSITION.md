@@ -22,6 +22,12 @@ Unity 6000.6.8f1を閉じ、変更を退避した作業ブランチで同梱READ
 - BubbleWaterFlowLayerは標準uGUIの49列×15頂点で泡の間を覆う。端は透過、内部は色と波が動く。不透明域の上下各1行の余裕を全列で判定する。専用シェーダーのビルド設定依存を避けた。画素の実測判定ではない。
 - BubbleCurtainEffectとBubbleCurtainLayerが先行泡、加速、発生範囲、二重の横揺れ、光芒を制御。最初の3個はボタン付近、以降は画面下端。遮蔽待機中は上端を出た枠だけ再利用。初回は既存の専用カバーと泡の設定を維持。DiveSceneTransition、通常泡破裂、ロゴ、巨大泡のコードには変更なし。
 
+## ゲーム開始・リトライ時の潜水音（#58）
+
+- タイトルの「スタート」とリザルトのリトライでは、`DiveSceneTransition` が遷移を受け付けたときだけ `_diveSE` を1回再生する。音量は共通Prefabの0.6を維持する。操作解禁時の `GameManager._startSE` は別の合図。
+- EditMode の `Scenes_UseSharedSettings` で両シーンの潜水音の参照先が各1個であることを、PlayMode の `StartGame_PlaysDiveOnlyOnAcceptedInput` と `Retry_WithoutTitleLoad_UnloadsResult` で受付前・受付時・連打時の再生を検証する。
+- Editor と WebGL で開始とリトライを繰り返す。連打しても潜水音が重ならず、シーン切り替えや演出オブジェクトの破棄で余韻が途切れないこと、BGMのフェードや操作解禁の合図を聞き取れることを確認する。
+
 ## 検証順序と合格条件
 
 1. 作業前にセーブデータを退避。Window > General > Test RunnerでEditModeのBubbleTransitionConfigurationTests、PlayModeのBubbleTransitionPlayModeTestsを実行。既定設定で全件成功、Consoleに例外・参照切れ・重複警告なし。続けて既存の両モード全件を実行。テストは実シーンとPlayerPrefsを使うためシーンを保存する。
