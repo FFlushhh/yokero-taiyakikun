@@ -10,6 +10,8 @@ using System.Collections;
 /// - ゲーム開始は GameStarted = true を起点にする
 /// - 背景の加速はゲーム開始後の経過時間に合わせる
 /// </summary>
+// 合図を出すフレームの入力、敵生成、背景更新より先に開始状態を確定する。
+[DefaultExecutionOrder(-100)]
 public class GameManager : MonoBehaviour
 {
     internal const float GameClearTime = 60f;
@@ -47,6 +49,7 @@ public class GameManager : MonoBehaviour
     private bool _hitPending;
     public bool IsEnding => _hitPending || _gameOver;
 
+    private float? _readySince;
     private bool _gameStarted = false;
     public bool GameStarted => _gameStarted;
 
@@ -153,6 +156,9 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
+        if (_readySince.HasValue)
+            UpdateReady(Time.time - _readySince.Value);
+
         if (!IsEnding && _gameStarted)
         {
             float elapsed = Time.time - _startTime;
@@ -232,106 +238,66 @@ public class GameManager : MonoBehaviour
             _playerController.SetLastMouseWorldPos(player.position);
         }
 
-        // // --- 4) READY -> START 表示 --- (点滅)
-        // if (readyText != null)
-        // {
-        //     readyText.gameObject.SetActive(true);
-
-        //     // READY を点滅（ReadyDurationの間に2回点滅 = ON→OFF→ON→OFF）
-        //     int blinkCount = 2;
-        //     float singleBlinkDuration = readyDuration / (blinkCount * 2f); // ON/OFFで1サイクル
-        //     for (int i = 0; i < blinkCount; i++)
-        //     {
-        //         readyText.text = "READY...";
-        //         yield return new WaitForSeconds(singleBlinkDuration);
-        //         readyText.text = "";
-        //         yield return new WaitForSeconds(singleBlinkDuration);
-        //     }
-
-        //     // START を点滅せずに点灯
-        //     readyText.text = "START!";
-        //     yield return new WaitForSeconds(startFlashDuration);
-
-        //     // 非表示にする
-        //     readyText.text = "";
-        //     readyText.gameObject.SetActive(false);
-        // }
-        // else
-        // {
-        //     // readyText が無ければ少しだけ待機してから開始
-        //     yield return new WaitForSeconds(0.2f);
-        // }
-
-        // --- 4) よ〜い -> スタート！ 表示 --- (フェードイン・アウト)
+        // コルーチンの再開は Update の後になるため、開始判定は Update に渡す。
+        _readySince = Time.time;
         if (readyText != null)
         {
             readyText.gameObject.SetActive(true);
-
-            // 準備メッセージのフェードイン・アウト
-            int blinkCount = 2;
-            float singleCycle = readyDuration / blinkCount; // 1周期の長さ
-            float halfCycle = singleCycle / 2f;             // IN/OUT 各半分
-
-            for (int i = 0; i < blinkCount; i++)
-            {
-                // フェードイン
-                readyText.text = "よ〜い";
-                float t = 0f;
-                while (t < halfCycle)
-                {
-                    t += Time.deltaTime;
-                    float alpha = Mathf.Lerp(0f, 1f, t / halfCycle);
-                    SetTextAlpha(readyText, alpha);
-                    yield return null;
-                }
-
-                // フェードアウト
-                t = 0f;
-                while (t < halfCycle)
-                {
-                    t += Time.deltaTime;
-                    float alpha = Mathf.Lerp(1f, 0f, t / halfCycle);
-                    SetTextAlpha(readyText, alpha);
-                    yield return null;
-                }
-            }
-
-            // 開始メッセージを点滅させずに表示
-            readyText.text = "スタート！";
-            SetTextAlpha(readyText, 1f);
-            yield return new WaitForSeconds(startFlashDuration);
-
-            // 非表示にする
-            readyText.text = "";
-            readyText.gameObject.SetActive(false);
+            readyText.text = "よ〜い";
+            SetTextAlpha(readyText, 0f);
         }
-        else
+    }
+
+    private void UpdateReady(float elapsed)
+    {
+        float duration = readyText != null ? readyDuration : 0.2f;
+        if (elapsed < duration)
         {
-            yield return new WaitForSeconds(0.2f);
+            // 「よ〜い」を2回フェードイン・アウトする。
+            SetTextAlpha(readyText, Mathf.PingPong(4f * elapsed / duration, 1f));
+            return;
         }
 
-        // --- 5) ゲーム開始処理 ---
+        _readySince = null;
         _gameStarted = true;
         _startTime = Time.time - debugStartTime;
-
-        // 開始SE 再生
         if (_startSE != null)
             _startSE.Play();
-
-        // プレイヤーの操作を有効化
         if (_playerController != null)
             _playerController.SetMovementEnabled(true);
-
-        // // 背景スクロール開始（シーン内の Done_BGScroller を全て StartScroll）
-        // Done_BGScroller[] scrollers = FindObjectsOfType<Done_BGScroller>();
-        // foreach (var s in scrollers)
-        //     s.StartScroll();
-
-        // （必要あれば）敵スポナーも GameStarted を見て生成を開始するのでここでは特に操作しない
-
-        yield break;
+        if (readyText != null)
+            StartCoroutine(ShowStartSignal());
     }
-    
+
+    private IEnumerator ShowStartSignal()
+    {
+        readyText.text = "スタート！";
+        SetTextAlpha(readyText, 1f);
+
+        // 開始直後に上へ泳いだ自機を追いやすくするため、最後の0.20秒だけ薄くする。
+        const float fadeDuration = 0.2f;
+        float endTime = Time.time + startFlashDuration;
+        while (Time.time < endTime)
+        {
+            yield return null;
+            if (IsEnding || readyText == null)
+                yield break;
+
+            float remaining = endTime - Time.time;
+            if (remaining < fadeDuration)
+                SetTextAlpha(readyText, Mathf.Clamp01(remaining / fadeDuration));
+        }
+
+        HideStartSignal();
+    }
+
+    private void HideStartSignal()
+    {
+        if (readyText == null) return;
+        readyText.text = "";
+        readyText.gameObject.SetActive(false);
+    }
+
     /// <summary>
     /// TMP_Text のアルファ値（透明度）を変更する
     /// </summary>
@@ -353,6 +319,7 @@ public class GameManager : MonoBehaviour
         if (IsEnding)
             return;
 
+        HideStartSignal();
         _hitPending = true;
         float survivalTime = ElapsedGameTime;
 
