@@ -65,6 +65,10 @@ public sealed class LargeEnemyConfigurationTests
             Assert.That(normal.activeSelf, Is.True);
             Assert.That(normal.GetComponent("EnemyController"), Is.Not.Null);
 
+            var bluefish = settings.FindProperty("bluefishPrefab").objectReferenceValue as GameObject;
+            Assert.That(AssetDatabase.GetAssetPath(bluefish), Is.EqualTo("Assets/Prefabs/Bluefish.prefab"));
+            Assert.That(settings.FindProperty("bluefishSpawnInterval").floatValue, Is.EqualTo(0.6f));
+
             var prefab = settings.FindProperty("largeEnemyPrefab").objectReferenceValue as GameObject;
             Assert.That(AssetDatabase.GetAssetPath(prefab),
                 Is.EqualTo("Assets/Prefabs/LargeEnemyReverse.prefab"));

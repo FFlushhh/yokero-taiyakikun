@@ -9,7 +9,8 @@ public sealed class EnemySwimVisual : MonoBehaviour
     private enum Species
     {
         BlacktipReefShark = 0,
-        Sawshark = 1
+        Sawshark = 1,
+        Bluefish = 2
     }
 
     [SerializeField] private Animator animator;
