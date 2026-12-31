@@ -12,6 +12,8 @@ using System.Collections;
 /// </summary>
 public class GameManager : MonoBehaviour
 {
+    internal const float GameClearTime = 60f;
+
     [Header("References")]
     [SerializeField] private AudioSource _bgm;
     [SerializeField] private AudioSource _startSE;
@@ -393,7 +395,7 @@ public class GameManager : MonoBehaviour
         // Sceneへ即時遷移せず、ゲームオーバー演出を開始する。
         if (_gameOverTransition != null)
         {
-            _gameOverTransition.Play();
+            _gameOverTransition.Play(survivalTime);
         }
         else
         {
