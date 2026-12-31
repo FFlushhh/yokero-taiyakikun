@@ -78,7 +78,7 @@ public sealed class ResultManager : MonoBehaviour
     [SerializeField] private GameObject _gameClearBackgroundRoot;
 
     [SerializeField, Min(0f)]
-    private float _gameClearTime = 60f;
+    private float _gameClearTime = GameManager.GameClearTime;
 
     [Header("Audio Sources")]
     [SerializeField] private AudioSource _bgm;

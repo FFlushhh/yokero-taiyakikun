@@ -1570,6 +1570,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameOverTransition
   _fadeImage: {fileID: 748723335}
   _gameOverSE: {fileID: 508363452}
+  _gameClearClip: {fileID: 8300000, guid: 59b5c3638c7c4b46ae2a9f47bd330d97, type: 3}
   _fadeDuration: 1
   _transitionDuration: 2.5
 --- !u!114 &910940053

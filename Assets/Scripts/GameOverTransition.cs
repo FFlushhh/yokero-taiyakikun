@@ -16,6 +16,7 @@ public sealed class GameOverTransition : MonoBehaviour
 
     [Header("Audio")]
     [SerializeField] private AudioSource _gameOverSE;
+    [SerializeField] private AudioClip _gameClearClip;
 
     [Header("Timing")]
     [SerializeField, Min(0f)]
@@ -45,7 +46,7 @@ public sealed class GameOverTransition : MonoBehaviour
     /// ゲームオーバー演出を開始する。
     /// 重複して呼ばれても1回だけ実行する。
     /// </summary>
-    public void Play()
+    public void Play(float survivalTime)
     {
         if (_isPlaying)
         {
@@ -53,10 +54,11 @@ public sealed class GameOverTransition : MonoBehaviour
         }
 
         _isPlaying = true;
-        
-        if (_gameOverSE != null && _gameOverSE.clip != null)
+
+        AudioClip clip = SelectClip(survivalTime);
+        if (_gameOverSE != null && clip != null)
         {
-            _gameOverSE.Play();
+            _gameOverSE.PlayOneShot(clip);
         }
         else
         {
@@ -66,6 +68,16 @@ public sealed class GameOverTransition : MonoBehaviour
         }
 
         StartCoroutine(PlayTransition());
+    }
+
+    private AudioClip SelectClip(float survivalTime)
+    {
+        if (survivalTime >= GameManager.GameClearTime && _gameClearClip != null)
+        {
+            return _gameClearClip;
+        }
+
+        return _gameOverSE != null ? _gameOverSE.clip : null;
     }
 
     private IEnumerator PlayTransition()
