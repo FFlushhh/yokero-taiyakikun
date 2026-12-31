@@ -21,10 +21,10 @@ using Random = UnityEngine.Random;
 
 public sealed class EnemyContactTests
 {
-    private const string Score = "LastSurvivalTime";
+    private const string Score = "V3_LastSurvivalTime";
     private readonly Dictionary<string, float?> _backup = new Dictionary<string, float?>();
     private Random.State _random;
-    private float _scale;
+    private float _scale, _captureDelta;
     private SimulationMode2D _simulation;
     private readonly InputTestFixture _input = new InputTestFixture();
     private bool _inputReady;
@@ -45,11 +45,12 @@ public sealed class EnemyContactTests
     {
         _random = Random.state;
         _scale = Time.timeScale;
+        _captureDelta = Time.captureDeltaTime;
         _simulation = Physics2D.simulationMode;
         _reason = Reason.GetValue(null);
         _pending = Pending.GetValue(null);
         _backup.Clear();
-        foreach (string key in new[] { Score, "Rank1", "Rank2", "Rank3", "Rank4", "Rank5" })
+        foreach (string key in new[] { Score, "V3_Rank1", "V3_Rank2", "V3_Rank3", "V3_Rank4", "V3_Rank5" })
             _backup[key] = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetFloat(key) : (float?)null;
         _input.Setup();
         _inputReady = true;
@@ -124,6 +125,7 @@ public sealed class EnemyContactTests
         {
             Physics2D.simulationMode = _simulation;
             Time.timeScale = _scale;
+            Time.captureDeltaTime = _captureDelta;
             Reason.SetValue(null, _reason);
             Pending.SetValue(null, _pending);
             foreach (var pair in _backup)
@@ -204,6 +206,202 @@ public sealed class EnemyContactTests
     }
 
     [UnityTest]
+    public IEnumerator FastTurningSweep_StopsAtFirstOfTwoEnemies()
+    {
+        yield return Load();
+        var far = Object.Instantiate(SwimTest.Prefab(true), Vector3.right * 2, Quaternion.identity);
+        var near = Object.Instantiate(SwimTest.Prefab(false), Vector3.left, Quaternion.identity);
+        var sweep = new PlayerPathCollision2D.MotionSweep();
+        var start = Vector3.left * 6;
+        var movement = Vector3.right * 12;
+        _player.transform.SetPositionAndRotation(start, Quaternion.Euler(0, 0, -75));
+        Assert.IsTrue(sweep.TryGetContact(_player, movement, 75f, "Enemy", out float t));
+        _player.transform.SetPositionAndRotation(start + movement * t, Quaternion.Euler(0, 0, -75 + 150 * t));
+        Physics2D.SyncTransforms();
+        Assert.That(_player.Distance(near.GetComponent<PolygonCollider2D>()).distance,
+            Is.InRange(-0.00001f, 0.0003f));
+        Assert.That(_player.Distance(far.GetComponent<PolygonCollider2D>()).distance, Is.Positive);
+        Object.DestroyImmediate(near);
+        Object.DestroyImmediate(far);
+    }
+
+    [UnityTest]
+    public IEnumerator PlayerTurn_WithTranslation_FindsContactBetweenClearEndpoints()
+    {
+        yield return Load();
+        var fish = Object.Instantiate(SwimTest.Prefab(false), Vector3.zero, Quaternion.identity);
+        var poly = fish.GetComponent<PolygonCollider2D>();
+        var sweep = new PlayerPathCollision2D.MotionSweep();
+        Vector3 start = new Vector3(-1.04f, -0.07f);
+        Vector3 movement = Vector3.right * 0.16f;
+        void Pose(float t)
+        {
+            _player.transform.SetPositionAndRotation(start + movement * t, Quaternion.Euler(0, 0, -60 + 120 * t));
+            Physics2D.SyncTransforms();
+        }
+        Pose(1);
+        Assert.IsFalse(poly.Distance(_player).isOverlapped);
+        Pose(0);
+        Assert.IsFalse(poly.Distance(_player).isOverlapped);
+        Assert.IsTrue(sweep.TryGetContact(_player, movement, 60f, "Enemy", out float fraction));
+        Assert.That(fraction, Is.InRange(0.01f, 0.5f));
+        Pose(fraction);
+        Assert.That(poly.Distance(_player).distance, Is.InRange(-0.00001f, 0.0003f));
+        start.y = 0.7f;
+        Pose(0);
+        Assert.IsFalse(sweep.TryGetContact(_player, movement, 60f, "Enemy", out _));
+        Object.DestroyImmediate(fish);
+    }
+
+    [UnityTest]
+    public IEnumerator SlowApproach_StopsAtSameContactAsFastSweep_AndKeepsPose()
+    {
+        yield return Load();
+        var fish = Object.Instantiate(SwimTest.Prefab(false), Vector3.zero, Quaternion.identity);
+        var poly = fish.GetComponent<PolygonCollider2D>();
+        _player.transform.SetPositionAndRotation(new Vector3(-1.1f, -0.075f), Quaternion.identity);
+        foreach (string field in new[] { "_currentAngle", "_targetAngle", "_angularVelocity" })
+            _control.GetType().GetField(field, SwimTest.Members).SetValue(_control, 0f);
+        Assert.IsTrue(PlayerPathCollision2D.TryGetContactMovement(_player, Vector2.right * 3f,
+            new List<RaycastHit2D>(), "Enemy", out var travel));
+        var expected = _player.transform.position + (Vector3)travel;
+        for (int i = 0; i < 150 && !SwimTest.Read<bool>(_manager, "_hitPending"); i++)
+            SwimTest.Call(_control, "MoveAndRotate", Vector2.right * 0.002f, 1f / 60f);
+        Assert.IsTrue(SwimTest.Read<bool>(_manager, "_hitPending"));
+        Physics2D.SyncTransforms();
+        Assert.That(poly.Distance(_player).distance, Is.InRange(-0.00001f, 0.0003f));
+        var pose = _player.transform.position;
+        Assert.That(Vector3.Distance(expected, pose), Is.LessThan(0.0005f));
+        Assert.That(pose.x, Is.InRange(-1.02f, -0.96f));
+        yield return null;
+        Assert.That(_player.transform.position, Is.EqualTo(pose));
+        Assert.That(_player.transform.rotation, Is.EqualTo(Quaternion.identity));
+        Assert.That(_player.GetComponentInChildren<Animator>().speed, Is.Zero);
+    }
+
+    [UnityTest]
+    public IEnumerator Turn_StopsAtFirstIntermediateContact_ButAllowsNearMiss()
+    {
+        yield return Load();
+        var fish = Object.Instantiate(SwimTest.Prefab(false), Vector3.zero, Quaternion.Euler(0, 0, -45));
+        try
+        {
+            var poly = fish.GetComponent<PolygonCollider2D>();
+            var sweep = new PlayerPathCollision2D.MotionSweep();
+            _player.transform.position = new Vector3(-0.96f, -0.07f);
+            Physics2D.SyncTransforms();
+            Assert.IsFalse(poly.Distance(_player).isOverlapped);
+            Assert.IsTrue(sweep.TryGetContact(poly, Vector2.zero, 45f, "Player", out float t));
+            float angle = -45f + 90f * t;
+            Assert.That(Mathf.DeltaAngle(0, angle), Is.InRange(-45f, 0f));
+            fish.transform.rotation = Quaternion.Euler(0, 0, angle);
+            Physics2D.SyncTransforms();
+            Assert.That(poly.Distance(_player).distance, Is.InRange(-0.00001f, 0.0003f));
+            fish.transform.rotation = Quaternion.Euler(0, 0, 45f);
+            Physics2D.SyncTransforms();
+            Assert.IsFalse(poly.Distance(_player).isOverlapped);
+            _player.transform.position = new Vector3(-1.03f, -0.07f);
+            Physics2D.SyncTransforms();
+            Assert.IsFalse(sweep.TryGetContact(poly, Vector2.zero, -45f, "Player", out _));
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 1024; i++)
+                sweep.TryGetContact(poly, Vector2.zero, -45f, "Player", out _);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.That(allocated, Is.Zero);
+        }
+        finally { Object.DestroyImmediate(fish); }
+    }
+
+    [UnityTest]
+    public IEnumerator EightDirections_FinPassIsSafe_BodyCrossingStopsAtNearestEnemy()
+    {
+        yield return Load();
+        var results = new List<RaycastHit2D>();
+        foreach (bool large in new[] { false, true })
+        {
+            var far = Object.Instantiate(SwimTest.Prefab(large));
+            var near = Object.Instantiate(SwimTest.Prefab(large));
+            try
+            {
+                var poly = near.GetComponent<PolygonCollider2D>();
+                for (int angle = 0; angle < 360; angle += 45)
+                {
+                    Quaternion turn = Quaternion.Euler(0, 0, angle);
+                    Vector3 axis = turn * Vector3.right;
+                    _player.transform.rotation = turn;
+                    near.transform.SetPositionAndRotation(-axis * 1.6f, turn);
+                    far.transform.SetPositionAndRotation(axis * 1.6f, turn);
+                    // 背びれには重なるが、胴体とは約3px離れる高さ。
+                    _player.transform.position = -axis * 4 + turn * Vector3.up * (large ? 0.57f : 0.41f);
+                    Assert.IsFalse(PlayerPathCollision2D.HitsEnemy(_player, axis * 8, results));
+                    _player.transform.position = -axis * 4;
+                    Assert.IsTrue(PlayerPathCollision2D.TryGetContactMovement(
+                        _player, axis * 8, results, "Enemy", out var travel));
+                    _player.transform.position += (Vector3)travel;
+                    Physics2D.SyncTransforms();
+                    Assert.That(_player.Distance(poly).distance, Is.InRange(-0.00001f, 0.001f));
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(near);
+                Object.DestroyImmediate(far);
+            }
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator OpposingSweeps_KeepSameResultAcrossFrameRates()
+    {
+        yield return Load();
+        var results = new List<RaycastHit2D>(4);
+        foreach (bool large in new[] { false, true })
+        {
+            var fish = Object.Instantiate(SwimTest.Prefab(large), Vector3.zero, Quaternion.identity);
+            try
+            {
+                var poly = fish.GetComponent<PolygonCollider2D>();
+                // 先端の直前で止めたとき、Castの探索余白だけで被弾させない。
+                _player.transform.position = Vector3.left * 4f;
+                Assert.IsTrue(PlayerPathCollision2D.TryGetContactMovement(
+                    _player, Vector2.right * 8f, results, "Enemy", out var full));
+                Assert.IsFalse(PlayerPathCollision2D.HitsEnemy(
+                    _player, full - Vector2.right * 0.001f, results));
+                Assert.IsTrue(PlayerPathCollision2D.TryGetContactMovement(
+                    _player, full + Vector2.right * 0.001f, results, "Enemy", out var shortStep));
+                Assert.That(shortStep.x, Is.EqualTo(full.x).Within(0.0003f));
+
+                foreach (int fps in new[] { 10, 30, 60, 120 })
+                foreach (bool beside in new[] { false, true })
+                {
+                    // 同じ1秒間の軌跡を分割。自機→敵の順で双方の移動をCastする。
+                    float height = beside ? (large ? 0.57f : 0.41f) : 0f;
+                    _player.transform.position = new Vector3(-3, height);
+                    fish.transform.position = Vector3.right * 3;
+                    bool hit = false;
+                    for (int frame = 0; frame < fps; frame++)
+                    {
+                        hit = PlayerPathCollision2D.TryGetContactMovement(
+                            _player, Vector2.right * (6f / fps), results, "Enemy", out var playerStep);
+                        _player.transform.position += (Vector3)playerStep;
+                        if (hit) break;
+                        hit = PlayerPathCollision2D.TryGetContactMovement(
+                            poly, Vector2.left * ((large ? 9f : 3f) / fps), results, "Player", out var enemyStep);
+                        fish.transform.position += (Vector3)enemyStep;
+                        if (hit) break;
+                    }
+                    Assert.That(hit, Is.EqualTo(!beside), $"large={large}, fps={fps}, beside={beside}");
+                    Physics2D.SyncTransforms();
+                    if (hit) Assert.That(_player.Distance(poly).distance, Is.InRange(-0.00001f, 0.001f));
+                    else Assert.That(_player.transform.position.x, Is.GreaterThan(fish.transform.position.x));
+                }
+            }
+            finally { Object.DestroyImmediate(fish); }
+        }
+    }
+
+    [UnityTest]
     public IEnumerator Shapes_AllAnglesAndFrames()
     {
         yield return Load();
@@ -260,10 +458,13 @@ public sealed class EnemyContactTests
     {
         Vector2[] points = large
             ? new[] { new Vector2(120,247), new Vector2(330,240), new Vector2(600,242),
-                // 吻の上縁、背中、尾の付け根。旧形状では判定の外にあった。
-                new Vector2(155,240), new Vector2(360,155), new Vector2(646,185),
+                // 吻の上縁、背中、尾の付け根は判定に残す。
+                new Vector2(155,240), new Vector2(360,155), new Vector2(615,239),
+                // 尾びれの先寄り、背びれ、胸びれ、吻の歯は避けられる。
+                new Vector2(646,185), new Vector2(500,165), new Vector2(435,320), new Vector2(155,232),
                 new Vector2(170,285), new Vector2(125,232), new Vector2(530,145) }
             : new[] { new Vector2(80,163), new Vector2(135,150), new Vector2(258,159),
+                new Vector2(192,110), new Vector2(183,202), new Vector2(284,150),
                 new Vector2(205,80), new Vector2(310,100), new Vector2(190,220) };
         Vector2 pivot = large ? new Vector2(384,216) : new Vector2(192,144);
         for (int i = 0; i < points.Length; i++)
@@ -323,9 +524,20 @@ public sealed class EnemyContactTests
     }
 
     [UnityTest]
-    public IEnumerator FastEntry_FirstFrameStopsAtEdge_ThenSweepsToPlayer()
+    public IEnumerator FastEntry_FirstFrameStopsAtEdge_ThenSweepsToPlayer() => CheckFastEntry(false);
+
+    [UnityTest]
+    public IEnumerator FastEntry_AtTenFps_StillSweepsToPlayer() => CheckFastEntry(true);
+
+    private IEnumerator CheckFastEntry(bool lowFrameRate)
     {
         yield return Load();
+        if (lowFrameRate)
+        {
+            Time.captureDeltaTime = 0.1f;
+            yield return null;
+            Assert.That(Time.deltaTime, Is.EqualTo(0.1f).Within(0.001f));
+        }
         var view = Camera.main;
         float right = view.ViewportToWorldPoint(new Vector3(1f, 0.5f, 10f)).x;
         var fish = Object.Instantiate(SwimTest.Prefab(false),

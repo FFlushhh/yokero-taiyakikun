@@ -17,8 +17,8 @@ public sealed class EnemyHitboxTests
             .GetMethod("Validate").Invoke(null, null);
     }
 
-    [TestCase("Enemy", EnemySwimAssetTests.NormalAssetName, 3.5f, 936.63717f, 23, 25429, -5235602998142784945L)]
-    [TestCase("LargeEnemyReverse", EnemySwimAssetTests.LargeAssetName, 6.2f, 1548.8968f, 45, 102425, -9160164627499862750L)]
+    [TestCase("Enemy", EnemySwimAssetTests.NormalAssetName, 3.5f, 936.63717f, 19, 22100, -4796305902367785292L)]
+    [TestCase("LargeEnemyReverse", EnemySwimAssetTests.LargeAssetName, 6.2f, 1548.8968f, 33, 88014, -7405727626593069145L)]
     public void Root_HasOneApprovedPath(string prefab, string assetName, float scale, float ppu,
         int count, int twiceArea, long expected)
     {

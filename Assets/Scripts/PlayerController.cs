@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Serialization;
@@ -18,7 +17,7 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private SpriteRenderer _visualSpriteRenderer;
 
     [Header("Collision")]
-    [SerializeField] private Collider2D _collisionCollider;
+    [SerializeField] private PolygonCollider2D _collisionCollider;
     [SerializeField] private PlayerCollision _playerCollision;
 
     [Header("Screen Edge")]
@@ -58,15 +57,14 @@ public class PlayerController : MonoBehaviour
     private Vector2 _previousScreenPosition;
     private Vector2 _directionAnchorScreen;
     private Vector2 _filteredVelocity;
-    private Vector2 _lastMovement;
+    private float _bodyRadius;
     private float _rightExtent;
 
     private float _currentAngle;
     private float _targetAngle;
     private float _angularVelocity;
 
-    private readonly List<RaycastHit2D> _castResults =
-        new List<RaycastHit2D>(16);
+    private readonly PlayerPathCollision2D.MotionSweep _sweep = new PlayerPathCollision2D.MotionSweep();
 
     private void Start()
     {
@@ -113,14 +111,15 @@ public class PlayerController : MonoBehaviour
         _visualTransform = _visualSpriteRenderer.transform;
 
         // 右端では敵の初回描画領域を確保する。回転中も移動限界を一定にする。
-        Physics2D.SyncTransforms();
-        _rightExtent = _collisionCollider.bounds.max.x - transform.position.x;
+        // どの向きでも全頂点が画面内に残る半径を起動時に一度だけ求める。
+        foreach (Vector2 point in _collisionCollider.points)
+            _bodyRadius = Mathf.Max(_bodyRadius, transform.TransformVector(point + _collisionCollider.offset).magnitude);
+        _rightExtent = _bodyRadius;
         if (_visualSpriteRenderer.sprite)
             _rightExtent = Mathf.Max(_rightExtent,
                 _visualSpriteRenderer.sprite.bounds.extents.x * Mathf.Abs(_visualTransform.lossyScale.x));
 
-        // 以後、回転はVisualのみに適用する。
-        _currentAngle = _visualTransform.localEulerAngles.z;
+        _currentAngle = transform.eulerAngles.z;
         _targetAngle = _currentAngle;
         _facingLeft = _visualSpriteRenderer.flipY;
 
@@ -160,39 +159,28 @@ public class PlayerController : MonoBehaviour
 
         targetPosition.z = transform.position.z;
 
-        // 移動前に経路上の敵との衝突を確認する。
-        Vector2 movement =
-            (Vector2)(targetPosition - transform.position);
-
-        // 敵側の移動やTriggerで停止した場合も、最後の進行方向を使う。
-        if (movement.sqrMagnitude > 0.000001f)
-            _lastMovement = movement;
-
-        if (PlayerPathCollision2D.TryGetContactMovement(
-            _collisionCollider,
-            movement,
-            _castResults,
-            "Enemy",
-            out Vector2 contactMovement))
-        {
-            transform.position += (Vector3)contactMovement;
-            _playerCollision.ReportEnemyHit();
-            return;
-        }
-
+        Vector2 movement = targetPosition - transform.position;
         float deltaTime = Time.deltaTime;
-
         if (deltaTime > 0f)
-        {
-            UpdateTargetDirection(
-                targetScreenPosition,
-                deltaTime);
+            UpdateTargetDirection(targetScreenPosition, deltaTime);
 
-            UpdateVisualRotation(deltaTime);
-        }
+        MoveAndRotate(movement, deltaTime);
+    }
 
-        // 位置には補間を適用しない。
-        transform.position = targetPosition;
+    private void MoveAndRotate(Vector2 movement, float deltaTime)
+    {
+        float nextAngle = _currentAngle;
+        if (deltaTime > 0f)
+            nextAngle = Mathf.SmoothDampAngle(_currentAngle, _targetAngle,
+                ref _angularVelocity, _rotationSmoothTime, Mathf.Infinity, deltaTime);
+
+        bool hit = _sweep.TryGetContact(_collisionCollider, movement, nextAngle, "Enemy", out float t);
+        _currentAngle = Mathf.LerpAngle(_currentAngle, nextAngle, t);
+        // VisualとPolygonは同じルートの回転を共有する。停止後の向き直しや押し戻しはしない。
+        transform.SetPositionAndRotation(transform.position + (Vector3)(movement * t),
+            Quaternion.Euler(0f, 0f, _currentAngle));
+        ApplyVisualFlip();
+        if (hit) _playerCollision.ReportEnemyHit();
     }
 
     /// <summary>
@@ -202,10 +190,12 @@ public class PlayerController : MonoBehaviour
     {
         Rect rect = _mainCamera.pixelRect;
 
-        float marginX = rect.width * _edgeMarginViewport;
-        float marginY = rect.height * _edgeMarginViewport;
-        float rightMargin = Mathf.Max(marginX,
-            _rightExtent * rect.width / (2f * _mainCamera.orthographicSize * _mainCamera.aspect));
+        // 胴体の判定を常に画面内に収め、上下・左に退出した敵との画面外接触を防ぐ。
+        float pixelsPerUnit = rect.height / (2f * _mainCamera.orthographicSize);
+        float bodyMargin = _bodyRadius * pixelsPerUnit;
+        float marginX = Mathf.Max(rect.width * _edgeMarginViewport, bodyMargin);
+        float marginY = Mathf.Max(rect.height * _edgeMarginViewport, bodyMargin);
+        float rightMargin = Mathf.Max(marginX, _rightExtent * pixelsPerUnit);
 
         return new Vector2(
             Mathf.Clamp(
@@ -281,40 +271,15 @@ public class PlayerController : MonoBehaviour
             Mathf.Rad2Deg;
     }
 
-    /// <summary>
-    /// 推定した進行方向へVisualだけを滑らかに回転する。
-    /// </summary>
-    private void UpdateVisualRotation(float deltaTime)
-    {
-        _currentAngle = Mathf.SmoothDampAngle(
-            _currentAngle,
-            _targetAngle,
-            ref _angularVelocity,
-            _rotationSmoothTime,
-            Mathf.Infinity,
-            deltaTime);
-
-        ApplyVisualAngle();
-    }
-
     public void StopOnHit()
     {
-        if (_visualTransform != null && _lastMovement.sqrMagnitude > 0f)
-        {
-            // 停止後は補間が進まないため、最終フレームだけ直接合わせる。
-            _currentAngle = Mathf.Atan2(_lastMovement.y, _lastMovement.x) * Mathf.Rad2Deg;
-            ApplyVisualAngle();
-        }
         SetMovementEnabled(false);
+        if (_visualTransform && _visualTransform.TryGetComponent(out Animator animator))
+            animator.speed = 0f;
     }
 
-    private void ApplyVisualAngle()
+    private void ApplyVisualFlip()
     {
-        // 連続した角度をそのまま使う。
-        // 左右反転に合わせて180度加算しない。
-        _visualTransform.localRotation =
-            Quaternion.Euler(0f, 0f, _currentAngle);
-
         if (!_keepUpright)
         {
             // 360度回転を優先する場合、反転は使わない。
@@ -336,7 +301,7 @@ public class PlayerController : MonoBehaviour
             _facingLeft = false;
         }
 
-        // 描画のみ反転。Colliderには影響させない。
+        // 判定はローカルX軸に対称なので、上下反転で形状を再生成する必要はない。
         _visualSpriteRenderer.flipY = _facingLeft;
     }
 
@@ -357,7 +322,6 @@ public class PlayerController : MonoBehaviour
         _previousScreenPosition = screenPosition;
         _directionAnchorScreen = screenPosition;
         _filteredVelocity = Vector2.zero;
-        _lastMovement = Vector2.zero;
 
         _targetAngle = _currentAngle;
         _angularVelocity = 0f;

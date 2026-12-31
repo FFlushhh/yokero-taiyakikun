@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using Yokero.Collision;
 using UnityEngine;
 
@@ -25,7 +24,7 @@ public class EnemyController : MonoBehaviour
 
     private Collider2D[] _colliders;
     private PlayerCollision _playerCollision;
-    private readonly List<RaycastHit2D> _castResults = new List<RaycastHit2D>(4);
+    private readonly PlayerPathCollision2D.MotionSweep _sweep = new PlayerPathCollision2D.MotionSweep();
     private Camera _mainCamera;
     private float _spawnTime;   // スポーン時刻
     private float _initialY;    // 初期Y座標（上下移動制御に使う場合に利用可）
@@ -43,8 +42,13 @@ public class EnemyController : MonoBehaviour
         _swim = GetComponent<EnemySwimVisual>();
         _sr = GetComponent<SpriteRenderer>();
         _colliders = GetComponents<Collider2D>();
-        if (Player != null)
-            _playerCollision = Player.GetComponent<PlayerCollision>();
+        SetPlayer(Player);
+    }
+
+    private void SetPlayer(Transform player)
+    {
+        Player = player;
+        _playerCollision = player ? player.GetComponent<PlayerCollision>() : null;
     }
 
     private void OnDisable()
@@ -145,41 +149,39 @@ public class EnemyController : MonoBehaviour
 
         // --- 移動方向に合わせた回転（左向き素材共通） ---
         float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg + 180f;
-        transform.rotation = Quaternion.Euler(0f, 0f, angle);
-
         // 低fpsでも、判定が無効なまま画面奥まで飛び込ませない。
         // 最初の描画位置を右端の帯に収め、次の移動からCastを行う。
         if (_pendingHitbox && _mainCamera && movement.x < 0f)
         {
+            transform.rotation = Quaternion.Euler(0f, 0f, angle);
             float noseX = transform.TransformPoint(_entryPoint).x;
             float limit = _mainCamera.ViewportToWorldPoint(new Vector3(1f - 2f * EntryInset, 0f, 0f)).x;
             if (noseX > limit && noseX + movement.x < limit)
                 movement *= (noseX - limit) / -movement.x;
         }
 
-        // 停止中のプレイヤーを敵が1フレームで通過する場合も検出する。
+        float fraction = 1f;
+        bool hit = false;
         if (_playerCollision != null)
         {
-            bool hit = false;
             foreach (Collider2D shape in _colliders)
             {
-                if (PlayerPathCollision2D.TryGetContactMovement(
-                    shape, movement, _castResults, "Player", out Vector2 contactMovement))
+                if (_sweep.TryGetContact(shape, movement, angle, "Player", out float t))
                 {
-                    movement = contactMovement;
+                    fraction = Mathf.Min(fraction, t);
                     hit = true;
                 }
             }
-
-            if (hit)
-            {
-                transform.position += movement;
-                _playerCollision.ReportEnemyHit();
-                return;
-            }
         }
 
-        transform.position += movement;
+        float stopAngle = Mathf.LerpAngle(transform.eulerAngles.z, angle, fraction);
+        transform.SetPositionAndRotation(transform.position + movement * fraction,
+            Quaternion.Euler(0f, 0f, stopAngle));
+        if (hit)
+        {
+            _playerCollision.ReportEnemyHit();
+            return;
+        }
 
         // --- 画面外に出たら削除 ---
         if (_mainCamera == null) _mainCamera = Camera.main;
@@ -208,9 +210,8 @@ public class EnemyController : MonoBehaviour
         speedGrowth = growth;
         maxCurve = maxCurveValue;
         minCurve = minCurveValue;
-        Player = player;
         // スポーン時はAwakeの後にプレイヤーが設定される。
-        _playerCollision = player != null ? player.GetComponent<PlayerCollision>() : null;
+        SetPlayer(player);
         FixedDirection = fixedDir;
     }
 }

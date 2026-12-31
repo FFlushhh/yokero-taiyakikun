@@ -381,7 +381,7 @@ public class GameManager : MonoBehaviour
         _gameOver = true;
         _hitPending = false;
         GameOverReasonContext.SetReason(GameOverReason.EnemyCollision);
-        PlayerPrefs.SetFloat("LastSurvivalTime", survivalTime);
+        PlayerPrefs.SetFloat(ScoreKeys.LastTime, survivalTime);
         PlayerPrefs.Save();
 
         // ゲームBGMを停止する。
@@ -419,7 +419,7 @@ public class GameManager : MonoBehaviour
         GameOverReasonContext.SetReason(
             GameOverReason.TimeLimit);
 
-        PlayerPrefs.SetFloat("LastSurvivalTime", forcedEndTime);
+        PlayerPrefs.SetFloat(ScoreKeys.LastTime, forcedEndTime);
         PlayerPrefs.Save();
 
         if (_bgm != null) _bgm.Stop();
