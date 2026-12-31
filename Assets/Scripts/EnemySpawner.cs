@@ -12,6 +12,11 @@ public class EnemySpawner : MonoBehaviour
     [SerializeField] private GameObject largeEnemyPrefab; 
     [SerializeField] private Transform player;            
 
+    [Header("Bluefish")]
+    [SerializeField] private GameObject bluefishPrefab;
+    [Tooltip("アミキリの出現間隔（秒）。短いほど頻繁に出現し、0で停止します。")]
+    [SerializeField, Min(0f)] private float bluefishSpawnInterval = 0.6f;
+
     [Header("Spawn Timing")]
     [SerializeField] private float maxSpawnInterval = 1f;
     [SerializeField] private float minSpawnInterval = 0.2f; 
@@ -31,6 +36,8 @@ public class EnemySpawner : MonoBehaviour
 
     // 演出の抽選で出現数・座標・速度の乱数列を変えない。
     private readonly System.Random _phases = new System.Random(1701);
+    private readonly System.Random _bluefishRandom = new System.Random();
+    private float _bluefishTimer;
     private Camera _mainCamera;
     [SerializeField] private AudioSource _LargeEnemySpawnSE;
 
@@ -80,6 +87,17 @@ public class EnemySpawner : MonoBehaviour
             }
         }
 
+        // ツマグロの波とは独立して、一定間隔で1匹ずつ送り出す。
+        if (bluefishPrefab && bluefishSpawnInterval > 0f)
+        {
+            _bluefishTimer += delta;
+            if (_bluefishTimer >= bluefishSpawnInterval)
+            {
+                _bluefishTimer %= bluefishSpawnInterval;
+                SpawnSmallEnemy(difficultyFactor, bluefishPrefab, true);
+            }
+        }
+
         // 大型敵生成
         if (_timer >= largeStartTime && _largeEnemyTimer >= largeSpawnInterval)
         {
@@ -93,8 +111,12 @@ public class EnemySpawner : MonoBehaviour
     }
 
 
-    // 通常敵生成処理（元ロジックを踏襲）
     private void SpawnEnemy(float difficultyFactor)
+    {
+        SpawnSmallEnemy(difficultyFactor, enemyPrefab, false);
+    }
+
+    private void SpawnSmallEnemy(float difficultyFactor, GameObject prefab, bool straight)
     {
         if (_mainCamera == null) _mainCamera = Camera.main;
         if (_mainCamera == null)
@@ -107,30 +129,31 @@ public class EnemySpawner : MonoBehaviour
         Vector3 max = _mainCamera.ViewportToWorldPoint(new Vector3(1, 1, 0));
         float margin = 0.5f;
 
-        float y = Random.Range(min.y + margin, max.y - margin);
+        float y = straight
+            ? Mathf.Lerp(min.y + margin, max.y - margin, (float)_bluefishRandom.NextDouble())
+            : Random.Range(min.y + margin, max.y - margin);
         float spawnX = max.x + margin;
 
         Vector3 spawnPos = new Vector3(spawnX, y, 0f);
-        GameObject enemy = Instantiate(enemyPrefab, spawnPos, Quaternion.identity);
-
-        // （任意）Hierarchy 整理のために spawner を親にする場合：
-        // enemy.transform.SetParent(transform);
+        GameObject enemy = Instantiate(prefab, spawnPos, Quaternion.identity);
 
         EnemyController ec = enemy.GetComponent<EnemyController>();
         if (ec != null)
         {
             float baseSpeedFromDifficulty = Mathf.Lerp(minBaseSpeed, maxBaseSpeed, difficultyFactor);
-            float randomizedSpeed = baseSpeedFromDifficulty * Random.Range(0.9f, 1.1f);
+            float speedScale = straight
+                ? Mathf.Lerp(0.9f, 1.1f, (float)_bluefishRandom.NextDouble())
+                : Random.Range(0.9f, 1.1f);
 
             ec.InitializeSettings(
-                randomizedSpeed,
+                baseSpeedFromDifficulty * speedScale,
                 speedGrowth,
-                0.3f + 0.2f * difficultyFactor,
-                0.05f + 0.1f * difficultyFactor,
+                straight ? 0f : 0.3f + 0.2f * difficultyFactor,
+                straight ? 0f : 0.05f + 0.1f * difficultyFactor,
                 player,
-                null
+                straight ? Vector3.left : (Vector3?)null
             );
-            ec.BeginEntry(_mainCamera, false, _phases.Next(8));
+            ec.BeginEntry(_mainCamera, false, (straight ? _bluefishRandom : _phases).Next(8));
         }
     }
 

@@ -1,6 +1,13 @@
-# サメの遊泳と接触判定
+# 敵魚の遊泳と接触判定
 
-対象は MainScene の EnemySpawner が参照する2体。基準は [10820bf](https://github.com/FFlushhh/yokero-taiyakikun/tree/10820bf029393a7915db517e574853de20214eff)。Unity 6000.6.8f1、Test Framework 1.8.0。実行前の手順書であり、合格記録ではない。
+対象は MainScene のツマグロ、アミキリ、ノコギリザメ。旧版の導入手順と下表はサメ2種が対象。基準は [10820bf](https://github.com/FFlushhh/yokero-taiyakikun/tree/10820bf029393a7915db517e574853de20214eff)。Unity 6000.6.8f1、Test Framework 1.8.0。実行前の手順書であり、合格記録ではない。
+
+## アミキリの設定と確認
+
+- `MainScene` の `EnemyManager` にある `Bluefish Spawn Interval` で出現間隔を秒単位で設定する。初期値は0.6秒で、0なら出現しない。プレイ開始前と終了後は生成しない。
+- ツマグロとノコギリザメの出現抽選を維持し、アミキリを別のタイマーで1匹ずつ追加する。高さ、速度のばらつき、泳ぎの開始コマも独立して抽選する。出現時の高さを保ち、左へ直進する。
+- `Assets/Prefabs/Bluefish.prefab` は `NormalEnemy_Bluefish` の8コマと `Bluefish = 2` を使用する。セル寸法、PPU、倍率、遊泳周期と判定開始点はツマグロと共通。25頂点の専用判定は `Validate Hitboxes` で全8姿勢に対して検証する。
+- 再挑戦後にもアミキリが出現し、プレイヤーが上下に移動しても進路が変わらないことを確認する。[比較図・動画と出現設定](../Exports/enemy_candidate/README.md) を参照。
 
 ## v8の組み込み（未導入のmain用。導入済みの場合は同梱のREADMEを参照）
 

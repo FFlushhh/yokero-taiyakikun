@@ -34,6 +34,14 @@ public static class EnemyHitboxAuthoring
 
     private static readonly Spec[] Specs =
     {
+        new Spec("NormalEnemy_Bluefish", "Bluefish", "32ecba9da50e455a898f3d2178599674", 384, 288, 936.63717f, 3.5f,
+            new Vector2(60, 161), new Vector2(80, 151), new Vector2(105, 142), new Vector2(144, 139),
+            new Vector2(177, 138), new Vector2(199, 140), new Vector2(226, 145), new Vector2(246, 153),
+            new Vector2(262, 166), new Vector2(275, 164), new Vector2(292, 153), new Vector2(294, 182),
+            new Vector2(284, 181), new Vector2(267, 176), new Vector2(250, 178), new Vector2(228, 193),
+            new Vector2(195, 198), new Vector2(146, 201), new Vector2(105, 201), new Vector2(80, 204),
+            new Vector2(65, 204), new Vector2(65, 200), new Vector2(79, 188), new Vector2(72, 177),
+            new Vector2(60, 170)),
         new Spec("NormalEnemy_BlacktipReefShark", "Enemy", "a9b8f0ebc949a9944bae3167fc5d5bd1", 384, 288, 936.63717f, 3.5f,
             new Vector2(60, 159), new Vector2(81, 134), new Vector2(106, 119), new Vector2(137, 114),
             new Vector2(171, 119), new Vector2(190, 100), new Vector2(195, 100), new Vector2(198, 125),
@@ -60,7 +68,7 @@ public static class EnemyHitboxAuthoring
     public static void Validate()
     {
         foreach (var spec in Specs) Check(spec, true);
-        Debug.Log("ツマグロ / ノコギリザメ の全姿勢と保存済み判定を確認しました。");
+        Debug.Log("アミキリ / ツマグロ / ノコギリザメ の全姿勢と保存済み判定を確認しました。");
     }
 
     [MenuItem(Menu + "Apply Validated Hitboxes")]

@@ -112,19 +112,86 @@ public sealed class LargeEnemySpawnTests
     [TestCase(true, true)]
     public void OutsideGameplay_FreezesTimersAndSpawning(bool started, bool over)
     {
+        Set(_spawner, "bluefishPrefab", Template("Bluefish"));
+        Set(_spawner, "_bluefishTimer", 1f);
         Set(_manager, "_gameStarted", started);
         Set(_manager, "_gameOver", over);
         Set(_spawner, "_timer", 46f);
         Set(_spawner, "_largeEnemyTimer", 5f);
         Set(_spawner, "_spawnTimer", 2f);
         UpdateOnce();
-        Assert.That(Count("Large") + Count("Normal"), Is.Zero);
+        Assert.That(Count("Large") + Count("Normal") + Count("Bluefish"), Is.Zero);
+        Assert.That(Read("_bluefishTimer"), Is.EqualTo(1f));
         Assert.That(Read("_timer"), Is.EqualTo(46f));
         Assert.That(Read("_largeEnemyTimer"), Is.EqualTo(5f));
         Assert.That(Read("_spawnTimer"), Is.EqualTo(2f));
     }
 
+    [TestCase(0f, 0)]
+    [TestCase(0.3f, 1)]
+    [TestCase(0.6f, 0)]
+    public void Bluefish_UsesIndependentInterval(float interval, int expected)
+    {
+        Set(_spawner, "bluefishPrefab", Template("Bluefish"));
+        Set(_spawner, "bluefishSpawnInterval", interval);
+        Set(_spawner, "_bluefishTimer", 0.4f - Time.deltaTime);
+        Set(_spawner, "_spawnTimer", -Time.deltaTime);
+        Tick(2f, 2f);
+        Assert.That(Count("Bluefish"), Is.EqualTo(expected));
+        Assert.That(Count("Normal") + Count("Large"), Is.Zero);
+        if (expected > 0) Assert.That(Read("_bluefishTimer"), Is.EqualTo(0.1f).Within(0.0001f));
+    }
+
 #if UNITY_EDITOR
+    [Test]
+    public void Bluefish_UsesStraightMotionAndSwimsWithoutChangingSharkRandom()
+    {
+        var camera = _host.GetComponent<Camera>();
+        camera.orthographic = true;
+        camera.orthographicSize = 5f;
+        camera.aspect = 16f / 9f;
+        var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Bluefish.prefab");
+        Set(_spawner, "bluefishPrefab", prefab);
+        Set(_spawner, "_bluefishTimer", 0.61f - Time.deltaTime);
+        Set(_spawner, "_spawnTimer", -Time.deltaTime);
+        var roots = _host.scene.GetRootGameObjects();
+        var saved = Random.state;
+        float next = Random.value;
+        Random.state = saved;
+        Tick(2f, 2f);
+        var fish = _host.scene.GetRootGameObjects().Except(roots).Single();
+        try
+        {
+            Assert.That(Random.value, Is.EqualTo(next));
+            var motion = fish.GetComponent("EnemyController");
+            Assert.That(SwimTest.Read<Vector3>(motion, "FixedDirection"), Is.EqualTo(Vector3.left));
+            Assert.That(SwimTest.Read<Transform>(motion, "Player"), Is.EqualTo(_host.transform));
+            var start = fish.transform.position;
+            _host.transform.position = start + Vector3.up + Vector3.left;
+            SwimTest.Call(motion, "Update");
+            Assert.That(fish.transform.position.y, Is.EqualTo(start.y).Within(0.00001f));
+            Assert.That(fish.transform.position.x, Is.LessThan(start.x));
+            var sprite = fish.GetComponent<SpriteRenderer>();
+            var animator = fish.GetComponent<Animator>();
+            var frames = new System.Collections.Generic.HashSet<Sprite>();
+            var visual = fish.GetComponent("EnemySwimVisual");
+            SwimTest.Call(visual, "SetSpeed", 2.5f);
+            SwimTest.Call(visual, "Begin", 0);
+            animator.Update(0.0375f);
+            for (int i = 0; i < 8; i++)
+            {
+                Assert.That(sprite.sprite.name, Does.StartWith("NormalEnemy_Bluefish_Swim_"));
+                frames.Add(sprite.sprite);
+                animator.Update(0.075f);
+            }
+            Assert.That(frames.Count, Is.EqualTo(8));
+        }
+        finally
+        {
+            Object.DestroyImmediate(fish);
+        }
+    }
+
     [Test]
     public void MissingPlayer_DoesNotLeaveAnUninitializedLargeEnemy()
     {
