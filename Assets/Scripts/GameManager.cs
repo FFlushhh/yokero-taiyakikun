@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem; // Mouse.current を使う
 using System.Collections;
+using System.Threading.Tasks;
 
 /// <summary>
 /// MainScene の基礎管理クラス（変更版）
@@ -41,6 +42,7 @@ public class GameManager : MonoBehaviour
     [Header("Game Over Transition")]
     [SerializeField] private GameOverTransition _gameOverTransition;
 
+    private System.Func<float, Task> _sendScoreAsync = UnityroomRanking.SendAsync;
     private float _startTime;
     private bool _gameOver = false;
     public bool GameOver => _gameOver;
@@ -387,9 +389,7 @@ public class GameManager : MonoBehaviour
 
         _gameOver = true;
         _hitPending = false;
-        GameOverReasonContext.SetReason(GameOverReason.EnemyCollision);
-        PlayerPrefs.SetFloat(ScoreKeys.LastTime, survivalTime);
-        PlayerPrefs.Save();
+        SaveResult(GameOverReason.EnemyCollision, survivalTime);
 
         // ゲームBGMを停止する。
         if (_bgm != null)
@@ -422,15 +422,33 @@ public class GameManager : MonoBehaviour
 
         _gameOver = true;
 
-        // 制限時間によるゲーム終了を記録する。
-        GameOverReasonContext.SetReason(
-            GameOverReason.TimeLimit);
-
-        PlayerPrefs.SetFloat(ScoreKeys.LastTime, forcedEndTime);
-        PlayerPrefs.Save();
+        SaveResult(GameOverReason.TimeLimit, forcedEndTime);
 
         if (_bgm != null) _bgm.Stop();
 
         SceneManager.LoadScene("ResultScene");
+    }
+
+    private void SaveResult(GameOverReason reason, float survivalTime)
+    {
+        GameOverReasonContext.SetReason(reason);
+        PlayerPrefs.SetFloat(ScoreKeys.LastTime, survivalTime);
+        PlayerPrefs.Save();
+
+        // 記録を確定したプレイだけを送信し、シーン遷移は通信完了を待たない。
+        if (_gameStarted && debugStartTime == 0f)
+            _ = SubmitScoreAsync(survivalTime);
+    }
+
+    private async Task SubmitScoreAsync(float survivalTime)
+    {
+        try
+        {
+            await _sendScoreAsync(survivalTime);
+        }
+        catch (System.Exception error)
+        {
+            Debug.LogWarning($"unityroomへのスコア送信に失敗しました（{error.GetType().Name}）。");
+        }
     }
 }

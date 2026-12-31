@@ -9,6 +9,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -649,8 +650,23 @@ public sealed class EnemyContactTests
         yield return VerifyEnd(fish);
     }
 
+    private List<float> CaptureScores(Task result)
+    {
+        var scores = new List<float>();
+        Func<float, Task> send = seconds =>
+        {
+            scores.Add(seconds);
+            return result;
+        };
+        _manager.GetType().GetField("_sendScoreAsync", SwimTest.Members).SetValue(_manager, send);
+        return scores;
+    }
+
     private IEnumerator VerifyEnd(GameObject fish)
     {
+        // 通信中でもリザルトへ進み、重複する終了通知では再送しない。
+        var pending = new TaskCompletionSource<bool>();
+        var scores = CaptureScores(pending.Task);
         Assert.That(SwimTest.Read<bool>(_manager, "_gameOver"), Is.False);
         SwimTest.Call(_manager, "EndGameForced");
         yield return null;
@@ -677,18 +693,37 @@ public sealed class EnemyContactTests
             Assert.That(fish.GetComponent<SpriteRenderer>().sprite, Is.EqualTo(sprite));
             yield return null;
         }
+        pending.SetResult(true);
+        Assert.That(scores, Is.EqualTo(new[] { score }));
         Assert.That(_loads, Is.EqualTo(1));
+    }
+
+    [UnityTest]
+    public IEnumerator DebugStartTime_SavesLocallyWithoutSubmitting()
+    {
+        yield return Load();
+        var scores = CaptureScores(Task.CompletedTask);
+        _manager.GetType().GetField("debugStartTime", SwimTest.Members).SetValue(_manager, 120f);
+        PlayerPrefs.DeleteKey(Score);
+        SwimTest.Call(_manager, "PlayerHit");
+        yield return null;
+        yield return null;
+        Assert.That(PlayerPrefs.HasKey(Score), Is.True);
+        Assert.That(scores, Is.Empty);
     }
 
     [UnityTest]
     public IEnumerator TimeLimit_CannotBeReplacedByContact()
     {
         yield return Load();
+        var scores = CaptureScores(Task.FromException(new TimeoutException()));
+        LogAssert.Expect(LogType.Warning, "unityroomへのスコア送信に失敗しました（TimeoutException）。");
         _manager.GetType().GetField("_startTime", SwimTest.Members).SetValue(_manager, Time.time - 180.1f);
         SwimTest.Call(_manager, "Update");
         SwimTest.Call(_manager, "PlayerHit");
         Assert.That(Reason.GetValue(null).ToString(), Is.EqualTo("TimeLimit"));
         Assert.That(PlayerPrefs.GetFloat(Score), Is.EqualTo(180f));
+        Assert.That(scores, Is.EqualTo(new[] { 180f }));
         float deadline = Time.realtimeSinceStartup + 20;
         while (_loads == 0)
         {

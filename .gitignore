@@ -33,3 +33,7 @@ __MACOSX.meta
 ._*
 # Unity Profiler captures
 /ProfilerCaptures/
+
+# unityroom HMAC key (local Web build only)
+/Assets/Resources/UnityroomHmacKey.txt
+/Assets/Resources/UnityroomHmacKey.txt.meta
