@@ -155,6 +155,48 @@ public sealed class GameStartSequenceTests : MainSceneInputFixture
     }
 
     [UnityTest]
+    public IEnumerator StartSignal_TimeLimitClearsTextBeforeSceneSwitch()
+    {
+        yield return LoadUntilStart();
+        var ready = SwimTest.Read<TMP_Text>(_manager, "readyText");
+        Assert.That(ready.text, Is.EqualTo("スタート！"));
+        Assert.IsTrue(ready.gameObject.activeInHierarchy);
+
+        Set("forcedEndTime", 0f);
+        SwimTest.Call(_manager, "Update");
+        Assert.That(ready.text, Is.Empty);
+        Assert.IsFalse(ready.gameObject.activeSelf);
+
+        float timeout = Time.realtimeSinceStartup + 30f;
+        while (_loads == 0)
+        {
+            Assert.That(Time.realtimeSinceStartup, Is.LessThan(timeout));
+            yield return null;
+        }
+        Assert.That(_loads, Is.EqualTo(1));
+    }
+
+    [UnityTest]
+    public IEnumerator StartSignal_AlphaUpdatesDoNotAllocateAfterWarmup()
+    {
+        yield return LoadUntilStart();
+        var ready = SwimTest.Read<TMP_Text>(_manager, "readyText");
+        var setAlpha = (Action<TMP_Text, float>)_manager.GetType()
+            .GetMethod("SetTextAlpha", SwimTest.Members)
+            .CreateDelegate(typeof(Action<TMP_Text, float>), _manager);
+        for (int i = 0; i < 32; i++)
+            setAlpha(ready, i / 32f);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1024; i++)
+            setAlpha(ready, 1f - (i % 32) / 32f);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.That(allocated, Is.Zero);
+        Assert.That(ready.color.a, Is.EqualTo(1f / 32f).Within(0.001f));
+    }
+
+    [UnityTest]
     public IEnumerator StartSignal_HitClearsTextImmediately()
     {
         Time.captureDeltaTime = 0.1f;

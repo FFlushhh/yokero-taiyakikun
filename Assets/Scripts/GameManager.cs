@@ -396,6 +396,7 @@ public class GameManager : MonoBehaviour
         if (IsEnding) return;
 
         _gameOver = true;
+        HideStartSignal();
 
         // 制限時間によるゲーム終了を記録する。
         GameOverReasonContext.SetReason(
