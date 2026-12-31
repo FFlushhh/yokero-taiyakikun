@@ -1329,6 +1329,13 @@ public sealed partial class ResultPresentationPlayModeTests
         Assert.That(info.lineCount, Is.EqualTo(RankingCount),
             "ランキングが途中で改行されています。");
 
+        var button = (RectTransform)_backToTitleButton.transform;
+        float buttonCenter = _rankingText.transform.InverseTransformPoint(
+            button.TransformPoint(button.rect.center)).x;
+        float labelCenter = _rankingText.transform.InverseTransformPoint(
+            label.transform.TransformPoint(label.textBounds.center)).x;
+        Assert.That(labelCenter, Is.EqualTo(buttonCenter).Within(0.5f));
+
         float referenceColon = 0f;
         float referenceDecimal = 0f;
         float referenceUnit = 0f;
@@ -1369,20 +1376,12 @@ public sealed partial class ResultPresentationPlayModeTests
                 referenceColon = colon.origin;
                 referenceDecimal = point.origin;
                 referenceUnit = unit.origin;
-
-                // 見出しの中心は順位から秒までの領域を基準とする。
-                float scoreCenter = (first.origin + unit.xAdvance) * 0.5f;
-                Transform parent = _rankingText.transform.parent;
-                float expectedCenter = parent.InverseTransformPoint(
-                    _rankingText.transform.TransformPoint(
-                        new Vector3(scoreCenter, 0f, 0f))).x;
-                float actualCenter = parent.InverseTransformPoint(
-                    label.transform.TransformPoint(label.textBounds.center)).x;
-
-                Assert.That(actualCenter,
-                    Is.EqualTo(expectedCenter).Within(20f),
-                    "ランキング見出しが順位と記録の中央からずれています。");
             }
+
+            // 「ランクイン！」を除く各行の中心を、順位の字形による差だけ許容して比較する。
+            float scoreCenter = (first.origin + unit.xAdvance) * 0.5f;
+            Assert.That(scoreCenter, Is.EqualTo(buttonCenter).Within(3f),
+                $"{row + 1}位の記録が「タイトルにもどる」の中央からずれています。");
 
             Assert.That(colon.origin,
                 Is.EqualTo(referenceColon).Within(columnTolerance));

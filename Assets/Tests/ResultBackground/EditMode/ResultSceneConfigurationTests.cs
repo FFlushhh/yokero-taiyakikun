@@ -474,35 +474,6 @@ public sealed class ResultSceneConfigurationTests
     }
 
     [Test]
-    public void RankingLabel_IsCenteredInScoreColumn()
-    {
-        TMP_Text ranking = GetField("_rankingText") as TMP_Text;
-        Assert.That(ranking, Is.Not.Null);
-
-        TMP_Text label = FindUniqueObject("RankingLabel")
-            .GetComponent<TMP_Text>();
-        Assert.That(label, Is.Not.Null);
-
-        RectTransform labelRect = label.rectTransform;
-        RectTransform rankingRect = ranking.rectTransform;
-
-        Assert.That(label.horizontalAlignment,
-            Is.EqualTo(HorizontalAlignmentOptions.Center));
-        Assert.That(ranking.horizontalAlignment,
-            Is.EqualTo(HorizontalAlignmentOptions.Left));
-        Assert.That(labelRect.anchorMin, Is.EqualTo(rankingRect.anchorMin));
-        Assert.That(labelRect.anchorMax, Is.EqualTo(rankingRect.anchorMax));
-        Assert.That(labelRect.pivot, Is.EqualTo(rankingRect.pivot));
-        Assert.That(labelRect.anchoredPosition.x,
-            Is.EqualTo(rankingRect.anchoredPosition.x).Within(0.001f));
-
-        // ランクイン表記用の領域を見出しの中央揃えに含めない。
-        Assert.That(labelRect.rect.width,
-            Is.LessThan(rankingRect.rect.width));
-        Assert.That(labelRect.rect.width, Is.EqualTo(376f).Within(0.01f));
-    }
-
-    [Test]
     public void ResultColumns_AlignHeadingsValuesAndButtonsSymmetrically()
     {
         var record = (TMP_Text)GetField("_survivalTimeText");
@@ -516,7 +487,8 @@ public sealed class ResultSceneConfigurationTests
             - canvas.rect.center;
 
         Vector2 left = Center(FindUniqueObject("SurvivalTimeLabel").GetComponent<RectTransform>());
-        Vector2 right = Center(FindUniqueObject("RankingLabel").GetComponent<RectTransform>());
+        var rankingLabel = FindUniqueObject("RankingLabel").GetComponent<TMP_Text>();
+        Vector2 right = Center(rankingLabel.rectTransform);
         Vector2 retryCenter = Center((RectTransform)retry.transform);
         Vector2 titleCenter = Center((RectTransform)title.transform);
 
@@ -527,6 +499,10 @@ public sealed class ResultSceneConfigurationTests
         Assert.That(titleCenter.x, Is.EqualTo(right.x).Within(0.01f));
         Assert.That(retryCenter.y, Is.EqualTo(titleCenter.y).Within(0.01f));
 
+        Assert.That(ranking.horizontalAlignment, Is.EqualTo(HorizontalAlignmentOptions.Center));
+        Assert.That(rankingLabel.horizontalAlignment,
+            Is.EqualTo(HorizontalAlignmentOptions.Center));
+        Assert.That(Center(ranking.rectTransform).x, Is.EqualTo(titleCenter.x).Within(0.01f));
         Assert.That(record.verticalAlignment, Is.EqualTo(VerticalAlignmentOptions.Middle));
         Assert.That(ranking.verticalAlignment, Is.EqualTo(VerticalAlignmentOptions.Middle));
         Assert.That(Center(record.rectTransform).y,

@@ -560,6 +560,7 @@ public sealed class ResultManager : MonoBehaviour
 
     private void UpdateRankingDisplay()
     {
+        const string rankBadge = " <size=50%>ランクイン！</size>";
         StringBuilder builder = new StringBuilder(256);
 
         for (int i = 0; i < RankingCount; i++)
@@ -568,7 +569,9 @@ public sealed class ResultManager : MonoBehaviour
 
             if (isNewRank)
             {
-                builder.Append("<color=#FFD700>");
+                // 中央揃えでも順位とタイムが動かないよう、右の表記と同じ幅を左に空ける。
+                int badgeWidth = Mathf.RoundToInt(_rankingText.GetPreferredValues(rankBadge).x);
+                builder.Append($"<space={badgeWidth}><color=#FFD700>");
             }
 
             builder.Append(
@@ -577,7 +580,7 @@ public sealed class ResultManager : MonoBehaviour
 
             if (isNewRank)
             {
-                builder.Append(" <size=50%>ランクイン！</size></color>");
+                builder.Append(rankBadge).Append("</color>");
             }
 
             if (i < RankingCount - 1)
