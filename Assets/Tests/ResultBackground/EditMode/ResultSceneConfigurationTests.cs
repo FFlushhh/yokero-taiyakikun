@@ -474,7 +474,7 @@ public sealed class ResultSceneConfigurationTests
     }
 
     [Test]
-    public void ResultColumns_AlignHeadingsAndValuesWithButtons()
+    public void ResultColumns_AlignTimeAndRankingWithButtons()
     {
         var record = (TMP_Text)GetField("_survivalTimeText");
         var ranking = (TMP_Text)GetField("_rankingText");
@@ -486,14 +486,14 @@ public sealed class ResultSceneConfigurationTests
             (Vector2)canvas.InverseTransformPoint(rect.TransformPoint(rect.rect.center))
             - canvas.rect.center;
 
-        Vector2 left = Center(FindUniqueObject("SurvivalTimeLabel").GetComponent<RectTransform>());
+        Vector2 left = Center(record.rectTransform);
         var rankingLabel = FindUniqueObject("RankingLabel").GetComponent<TMP_Text>();
         Vector2 right = Center(rankingLabel.rectTransform);
         Vector2 retryCenter = Center((RectTransform)retry.transform);
         Vector2 titleCenter = Center((RectTransform)title.transform);
 
         Assert.That(left.x, Is.EqualTo(-right.x).Within(0.01f));
-        Assert.That(Center(record.rectTransform).x, Is.EqualTo(left.x).Within(0.01f));
+        Assert.That(record.horizontalAlignment, Is.EqualTo(HorizontalAlignmentOptions.Center));
         Assert.That(retryCenter.x, Is.EqualTo(left.x).Within(0.01f));
         Assert.That(titleCenter.x, Is.EqualTo(right.x).Within(0.01f));
         Assert.That(retryCenter.y, Is.EqualTo(titleCenter.y).Within(0.01f));
@@ -552,7 +552,7 @@ public sealed class ResultSceneConfigurationTests
     }
 
     [Test]
-    public void RecordLabel_IsSmallerThanRankingHeadingAndTime()
+    public void RecordLabel_IsLeftAlignedAndSmallerThanRankingHeadingAndTime()
     {
         TMP_Text record = FindUniqueObject("SurvivalTimeLabel")
             .GetComponent<TMP_Text>();
@@ -562,6 +562,9 @@ public sealed class ResultSceneConfigurationTests
         Assert.That(record, Is.Not.Null);
         Assert.That(ranking, Is.Not.Null);
         var time = (TMP_Text)GetField("_survivalTimeText");
+        Assert.That(GetField("_survivalTimeLabel"), Is.SameAs(record));
+        Assert.That(record.horizontalAlignment, Is.EqualTo(HorizontalAlignmentOptions.Left));
+        Assert.That(record.rectTransform.pivot.x, Is.Zero);
         Assert.That(record.fontSize, Is.LessThan(ranking.fontSize));
         Assert.That(record.fontSize, Is.LessThan(time.fontSize));
         Assert.That(record.color, Is.EqualTo(ranking.color));
