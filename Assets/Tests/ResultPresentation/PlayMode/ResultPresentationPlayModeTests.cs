@@ -66,7 +66,7 @@ using Object = UnityEngine.Object;
 public sealed partial class ResultPresentationPlayModeTests
 {
     private const string SceneName = "ResultScene";
-    private const string SurvivalTimeKey = "LastSurvivalTime";
+    private const string SurvivalTimeKey = "V3_LastSurvivalTime";
 
     private const string PresentingState = "Presenting";
     private const string WaitingState = "WaitingForInputRelease";
@@ -149,7 +149,7 @@ public sealed partial class ResultPresentationPlayModeTests
 
         for (int i = 1; i <= RankingCount; i++)
         {
-            BackupKey($"Rank{i}");
+            BackupKey($"V3_Rank{i}");
         }
 
         // 実際の入力デバイスから分離された入力環境を構成する。
@@ -1439,7 +1439,7 @@ public sealed partial class ResultPresentationPlayModeTests
         for (int i = 0; i < RankingCount; i++)
         {
             PlayerPrefs.SetFloat(
-                $"Rank{i + 1}",
+                $"V3_Rank{i + 1}",
                 ranking[i]);
         }
 
@@ -1970,7 +1970,7 @@ public sealed partial class ResultPresentationPlayModeTests
 
         for (int i = 0; i < RankingCount; i++)
         {
-            string key = $"Rank{i + 1}";
+            string key = $"V3_Rank{i + 1}";
 
             Assert.That(
                 PlayerPrefs.HasKey(key),

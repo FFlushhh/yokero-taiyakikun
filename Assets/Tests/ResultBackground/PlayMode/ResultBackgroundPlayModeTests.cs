@@ -48,7 +48,7 @@ public sealed class ResultBackgroundPlayModeTests
 {
     private const string SceneName = "ResultScene";
     private const string SurvivalTimeKey =
-        "LastSurvivalTime";
+        "V3_LastSurvivalTime";
 
     private const float TimeoutSeconds = 20f;
 
@@ -95,9 +95,9 @@ public sealed class ResultBackgroundPlayModeTests
 
         for (int i = 1; i <= 5; i++)
         {
-            BackupKey($"Rank{i}");
+            BackupKey($"V3_Rank{i}");
 
-            PlayerPrefs.SetFloat($"Rank{i}", 0f);
+            PlayerPrefs.SetFloat($"V3_Rank{i}", 0f);
         }
 
         PlayerPrefs.Save();
@@ -239,6 +239,32 @@ public sealed class ResultBackgroundPlayModeTests
     // ----------------------------------------
     // ランキングの回帰テスト
     // ----------------------------------------
+
+    [UnityTest]
+    public IEnumerator NewHitbox_DoesNotReadOrOverwriteLegacyScores()
+    {
+        var previousVersions = new[] { "", "V2_" };
+        foreach (string prefix in previousVersions)
+        {
+            BackupKey(prefix + "LastSurvivalTime");
+            PlayerPrefs.SetFloat(prefix + "LastSurvivalTime", 180f);
+            for (int i = 1; i <= 5; i++)
+            {
+                BackupKey($"{prefix}Rank{i}");
+                PlayerPrefs.SetFloat($"{prefix}Rank{i}", 180f - i);
+            }
+        }
+
+        yield return LoadResultScene(50f);
+
+        AssertRanking(50f, 0f, 0f, 0f, 0f);
+        foreach (string prefix in previousVersions)
+        {
+            Assert.That(PlayerPrefs.GetFloat(prefix + "LastSurvivalTime"), Is.EqualTo(180f));
+            for (int i = 1; i <= 5; i++)
+                Assert.That(PlayerPrefs.GetFloat($"{prefix}Rank{i}"), Is.EqualTo(180f - i));
+        }
+    }
 
     [UnityTest]
     public IEnumerator GameOver_UpdatesRankingCorrectly()
@@ -616,7 +642,7 @@ public sealed class ResultBackgroundPlayModeTests
         for (int i = 0; i < scores.Length; i++)
         {
             PlayerPrefs.SetFloat(
-                $"Rank{i + 1}", scores[i]);
+                $"V3_Rank{i + 1}", scores[i]);
         }
 
         PlayerPrefs.Save();
@@ -633,7 +659,7 @@ public sealed class ResultBackgroundPlayModeTests
 
         for (int i = 0; i < expectedScores.Length; i++)
         {
-            string key = $"Rank{i + 1}";
+            string key = $"V3_Rank{i + 1}";
 
             Assert.That(PlayerPrefs.HasKey(key), Is.True);
 
@@ -642,7 +668,7 @@ public sealed class ResultBackgroundPlayModeTests
             Assert.That(
                 actualScore,
                 Is.EqualTo(expectedScores[i]),
-                $"Rank{i + 1}が不正です。");
+                $"V3_Rank{i + 1}が不正です。");
 
             Assert.That(
                 actualScore,

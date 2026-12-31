@@ -3,7 +3,7 @@
  *
  * 【テスト対象】
  * PlayerControllerのUpdateTargetDirection、
- * UpdateVisualRotation、ResetDirectionTracking、
+ * MoveAndRotate、ResetDirectionTracking、
  * GetClampedScreenPosition
  *
  * 【目的】
@@ -279,7 +279,7 @@ public sealed class PlayerDirectionEditModeTests
 
         for (int i = 0; i < 60; i++)
         {
-            InvokePrivate("UpdateVisualRotation", DeltaTime);
+            InvokePrivate("MoveAndRotate", Vector2.zero, DeltaTime);
 
             float currentAngle =
                 GetField<float>("_currentAngle");
@@ -329,7 +329,7 @@ public sealed class PlayerDirectionEditModeTests
         SetField("_targetAngle", 180f);
         SetField("_angularVelocity", 0f);
 
-        InvokePrivate("UpdateVisualRotation", DeltaTime);
+        InvokePrivate("MoveAndRotate", Vector2.zero, DeltaTime);
 
         Assert.That(_spriteRenderer.flipY, Is.False);
     }
@@ -437,7 +437,7 @@ public sealed class PlayerDirectionEditModeTests
         SetField("_targetAngle", angle);
         SetField("_angularVelocity", 0f);
 
-        InvokePrivate("UpdateVisualRotation", DeltaTime);
+        InvokePrivate("MoveAndRotate", Vector2.zero, DeltaTime);
     }
 
     private void ResetTestState(

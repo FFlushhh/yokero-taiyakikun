@@ -27,7 +27,7 @@ public sealed class BubbleTransitionPlayModeTests
 
     private readonly InputTestFixture _input = new InputTestFixture();
     private readonly string[] _keys =
-        { "LastSurvivalTime", "Rank1", "Rank2", "Rank3", "Rank4", "Rank5" };
+        { "V3_LastSurvivalTime", "V3_Rank1", "V3_Rank2", "V3_Rank3", "V3_Rank4", "V3_Rank5" };
     private readonly float?[] _before = new float?[6];
     private Mouse _mouse;
     private float _scale;
@@ -382,10 +382,10 @@ public sealed class BubbleTransitionPlayModeTests
     [UnityTest]
     public IEnumerator Return_ReusesOverlayAndRejectsDuplicateRequests()
     {
-        PlayerPrefs.SetFloat("LastSurvivalTime", 70f);
+        PlayerPrefs.SetFloat("V3_LastSurvivalTime", 70f);
         for (int i = 1; i <= 5; i++)
         {
-            PlayerPrefs.SetFloat($"Rank{i}", 0f);
+            PlayerPrefs.SetFloat($"V3_Rank{i}", 0f);
         }
 
         yield return SceneManager.LoadSceneAsync("ResultScene");
@@ -565,7 +565,7 @@ public sealed class BubbleTransitionPlayModeTests
             yield return null;
             Assert.That(transition == null, Is.True);
             AssertPopBlocked(false);
-            Assert.That(PlayerPrefs.GetFloat("Rank1"), Is.EqualTo(70f));
+            Assert.That(PlayerPrefs.GetFloat("V3_Rank1"), Is.EqualTo(70f));
             yield return WaitFor(() => !source.isLoaded, "復帰後もリザルトが残っています。");
             Assert.That(displayCameraPresentThroughout, Is.True,
                 "演出中にDisplay 1へ描画可能なカメラが存在しないフレームがあります。");
@@ -581,10 +581,10 @@ public sealed class BubbleTransitionPlayModeTests
     [UnityTest]
     public IEnumerator Return_DestroyedOverlay_CompletesSceneSwapAndRestoresPriority()
     {
-        PlayerPrefs.SetFloat("LastSurvivalTime", 70f);
+        PlayerPrefs.SetFloat("V3_LastSurvivalTime", 70f);
         for (int i = 1; i <= 5; i++)
         {
-            PlayerPrefs.SetFloat($"Rank{i}", 0f);
+            PlayerPrefs.SetFloat($"V3_Rank{i}", 0f);
         }
 
         yield return SceneManager.LoadSceneAsync("ResultScene");
