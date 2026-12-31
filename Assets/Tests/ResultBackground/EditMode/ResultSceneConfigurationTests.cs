@@ -504,12 +504,10 @@ public sealed class ResultSceneConfigurationTests
         Assert.That(Center(ranking.rectTransform).x, Is.EqualTo(titleCenter.x).Within(0.01f));
         Assert.That(record.verticalAlignment, Is.EqualTo(VerticalAlignmentOptions.Middle));
         Assert.That(ranking.verticalAlignment, Is.EqualTo(VerticalAlignmentOptions.Middle));
-        Vector2 scores = Center(ranking.rectTransform);
-        Assert.That(Center(record.rectTransform).y, Is.EqualTo(scores.y).Within(0.01f));
     }
 
     [Test]
-    public void ResultLayout_UsesEqualColumnGapsAndBalancedVerticalGaps()
+    public void ResultLayout_UsesEqualColumnAndHeadingGaps()
     {
         var canvas = FindUniqueObject("Canvas").GetComponent<RectTransform>();
         Rect Bounds(string name)
@@ -527,12 +525,14 @@ public sealed class ResultSceneConfigurationTests
         Assert.That(retry.xMin - canvas.rect.xMin, Is.EqualTo(gap).Within(0.01f));
         Assert.That(canvas.rect.xMax - title.xMax, Is.EqualTo(gap).Within(0.01f));
 
-        Rect heading = Bounds("RankingLabel");
+        // 1行の記録と5行のランキングは、見出しから内容の上端までの間隔を揃える。
+        Rect record = Bounds("SurvivalTimeText");
         Rect scores = Bounds("RankingText");
-        Assert.That(canvas.rect.yMax - heading.yMax,
-            Is.EqualTo(title.yMin - canvas.rect.yMin).Within(0.01f));
-        Assert.That(heading.yMin - scores.yMax,
-            Is.EqualTo(scores.yMin - title.yMax).Within(0.01f));
+        float recordGap = Bounds("SurvivalTimeLabel").yMin - record.yMax;
+        float rankingGap = Bounds("RankingLabel").yMin - scores.yMax;
+        Assert.That(recordGap, Is.EqualTo(rankingGap).Within(0.01f));
+        Assert.That(rankingGap, Is.GreaterThan(0f).And.LessThan(scores.yMin - title.yMax));
+        Assert.That(record.center.y, Is.GreaterThan(scores.center.y));
     }
 
     [TestCase("_retryButton")]
