@@ -37,6 +37,8 @@ public class GameManager : MonoBehaviour
     private float _startTime;
     private bool _gameOver = false;
     public bool GameOver => _gameOver;
+    private bool _hitPending;
+    public bool IsEnding => _hitPending || _gameOver;
 
     private bool _gameStarted = false;
     public bool GameStarted => _gameStarted;
@@ -144,7 +146,7 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
-        if (!_gameOver && _gameStarted)
+        if (!IsEnding && _gameStarted)
         {
             float elapsed = Time.time - _startTime;
             if (survivalTimeText != null)
@@ -341,33 +343,20 @@ public class GameManager : MonoBehaviour
     public void PlayerHit()
     {
         // 衝突判定が複数回発生しても処理は1回だけ。
-        if (_gameOver)
-        {
+        if (IsEnding)
             return;
-        }
 
-        _gameOver = true;
-
-        // 敵との接触によるゲームオーバーを記録する。
-        GameOverReasonContext.SetReason(
-            GameOverReason.EnemyCollision);
-        
-        // 衝突が確定した瞬間の生存時間を保存する。
-        float survivalTime = _gameStarted
-            ? Time.time - _startTime
-            : 0f;
-
-        PlayerPrefs.SetFloat("LastSurvivalTime", survivalTime);
-        PlayerPrefs.Save();
+        _hitPending = true;
+        float survivalTime = ElapsedGameTime;
 
         // プレイヤー操作を停止する。
         if (_playerController != null)
         {
-            _playerController.SetMovementEnabled(false);
+            _playerController.StopOnHit();
         }
 
         // 既に出現している敵の移動を停止する。
-        // 新しい敵の生成は、既存EnemySpawnerのGameOver判定で停止する。
+        // 新しい敵の生成は、EnemySpawnerのIsEnding判定で停止する。
         EnemyController[] enemies =
             FindObjectsByType<EnemyController>(
                 FindObjectsSortMode.None);
@@ -376,6 +365,24 @@ public class GameManager : MonoBehaviour
         {
             enemy.enabled = false;
         }
+
+        StartCoroutine(FinishHitAfterRender(survivalTime));
+    }
+
+    private IEnumerator FinishHitAfterRender(float survivalTime)
+    {
+        // 物理更新中の接触でも、接触姿勢を描画してから終了する。
+        // バッチ実行では描画されないため、次フレームまで待つ。
+        if (Application.isBatchMode)
+            yield return null;
+        else
+            yield return new WaitForEndOfFrame();
+
+        _gameOver = true;
+        _hitPending = false;
+        GameOverReasonContext.SetReason(GameOverReason.EnemyCollision);
+        PlayerPrefs.SetFloat("LastSurvivalTime", survivalTime);
+        PlayerPrefs.Save();
 
         // ゲームBGMを停止する。
         if (_bgm != null)
@@ -404,7 +411,7 @@ public class GameManager : MonoBehaviour
     /// </summary>
     void EndGameForced()
     {
-        if (_gameOver) return;
+        if (IsEnding) return;
 
         _gameOver = true;
 

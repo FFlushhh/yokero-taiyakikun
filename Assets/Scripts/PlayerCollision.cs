@@ -25,7 +25,7 @@ public class PlayerCollision : MonoBehaviour
         }
 
         // 開始演出中やゲームオーバー後は判定しない。
-        if (!gameManager.GameStarted || gameManager.GameOver)
+        if (!gameManager.GameStarted || gameManager.IsEnding)
             return;
 
         gameManager.PlayerHit();

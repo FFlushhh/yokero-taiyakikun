@@ -58,6 +58,8 @@ public class PlayerController : MonoBehaviour
     private Vector2 _previousScreenPosition;
     private Vector2 _directionAnchorScreen;
     private Vector2 _filteredVelocity;
+    private Vector2 _lastMovement;
+    private float _rightExtent;
 
     private float _currentAngle;
     private float _targetAngle;
@@ -110,6 +112,13 @@ public class PlayerController : MonoBehaviour
 
         _visualTransform = _visualSpriteRenderer.transform;
 
+        // 右端では敵の初回描画領域を確保する。回転中も移動限界を一定にする。
+        Physics2D.SyncTransforms();
+        _rightExtent = _collisionCollider.bounds.max.x - transform.position.x;
+        if (_visualSpriteRenderer.sprite)
+            _rightExtent = Mathf.Max(_rightExtent,
+                _visualSpriteRenderer.sprite.bounds.extents.x * Mathf.Abs(_visualTransform.lossyScale.x));
+
         // 以後、回転はVisualのみに適用する。
         _currentAngle = _visualTransform.localEulerAngles.z;
         _targetAngle = _currentAngle;
@@ -128,7 +137,7 @@ public class PlayerController : MonoBehaviour
         }
 
         if (_playerCollision.gameManager != null &&
-            _playerCollision.gameManager.GameOver)
+            _playerCollision.gameManager.IsEnding)
         {
             return;
         }
@@ -155,11 +164,18 @@ public class PlayerController : MonoBehaviour
         Vector2 movement =
             (Vector2)(targetPosition - transform.position);
 
-        if (PlayerPathCollision2D.HitsEnemy(
+        // 敵側の移動やTriggerで停止した場合も、最後の進行方向を使う。
+        if (movement.sqrMagnitude > 0.000001f)
+            _lastMovement = movement;
+
+        if (PlayerPathCollision2D.TryGetContactMovement(
             _collisionCollider,
             movement,
-            _castResults))
+            _castResults,
+            "Enemy",
+            out Vector2 contactMovement))
         {
+            transform.position += (Vector3)contactMovement;
             _playerCollision.ReportEnemyHit();
             return;
         }
@@ -188,12 +204,14 @@ public class PlayerController : MonoBehaviour
 
         float marginX = rect.width * _edgeMarginViewport;
         float marginY = rect.height * _edgeMarginViewport;
+        float rightMargin = Mathf.Max(marginX,
+            _rightExtent * rect.width / (2f * _mainCamera.orthographicSize * _mainCamera.aspect));
 
         return new Vector2(
             Mathf.Clamp(
                 screenPosition.x,
                 rect.xMin + marginX,
-                rect.xMax - marginX),
+                rect.xMax - rightMargin),
 
             Mathf.Clamp(
                 screenPosition.y,
@@ -276,6 +294,22 @@ public class PlayerController : MonoBehaviour
             Mathf.Infinity,
             deltaTime);
 
+        ApplyVisualAngle();
+    }
+
+    public void StopOnHit()
+    {
+        if (_visualTransform != null && _lastMovement.sqrMagnitude > 0f)
+        {
+            // 停止後は補間が進まないため、最終フレームだけ直接合わせる。
+            _currentAngle = Mathf.Atan2(_lastMovement.y, _lastMovement.x) * Mathf.Rad2Deg;
+            ApplyVisualAngle();
+        }
+        SetMovementEnabled(false);
+    }
+
+    private void ApplyVisualAngle()
+    {
         // 連続した角度をそのまま使う。
         // 左右反転に合わせて180度加算しない。
         _visualTransform.localRotation =
@@ -323,6 +357,7 @@ public class PlayerController : MonoBehaviour
         _previousScreenPosition = screenPosition;
         _directionAnchorScreen = screenPosition;
         _filteredVelocity = Vector2.zero;
+        _lastMovement = Vector2.zero;
 
         _targetAngle = _currentAngle;
         _angularVelocity = 0f;

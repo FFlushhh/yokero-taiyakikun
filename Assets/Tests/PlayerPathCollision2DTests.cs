@@ -185,4 +185,30 @@ public class PlayerPathCollision2DTests
         Assert.IsFalse(hit,
             "移動量ゼロで経路衝突が検出されました。");
     }
+
+    [Test]
+    public void MultipleEnemies_StopsAtNearestContact()
+    {
+        obstacle = new GameObject("NearEnemy");
+        obstacle.tag = "Enemy";
+        obstacle.transform.position = new Vector3(-2f, 0f, 0f);
+        obstacle.AddComponent<BoxCollider2D>().size = Vector2.one;
+
+        Assert.IsTrue(PlayerPathCollision2D.TryGetContactMovement(
+            playerCollider, Vector2.right * 10f, results, "Enemy", out var movement));
+
+        Assert.That(movement.x, Is.EqualTo(2.2f).Within(0.03f));
+    }
+
+    [Test]
+    public void FastEnemy_StopsAtStationaryPlayer()
+    {
+        player.tag = "Player";
+        enemy.AddComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Kinematic;
+        Assert.IsTrue(PlayerPathCollision2D.TryGetContactMovement(
+            enemy.GetComponent<BoxCollider2D>(), Vector2.left * 10f,
+            results, "Player", out var movement));
+
+        Assert.That(movement.x, Is.EqualTo(-4.65f).Within(0.03f));
+    }
 }
