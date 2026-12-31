@@ -14,7 +14,7 @@
  * - マウス座標に直接追従すること
  * - 画面端の移動制限が機能すること
  * - 操作停止・再開が正常に機能すること
- * - Visualだけが回転し、Colliderが回転しないこと
+ * - VisualとColliderが一緒に回転すること
  * - 高速移動時に経路上の敵を検出すること
  * - 敵の近くを通過しても誤検出しないこと
  * - GameOver時に移動が停止すること
@@ -107,12 +107,10 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
 
         _collider.points = new[]
         {
-            new Vector2(-0.4f, -0.3f),
-            new Vector2(-0.4f,  0.3f),
-            new Vector2( 0.4f,  0.3f),
-            new Vector2( 0.4f, -0.3f)
+            new Vector2(-0.62f, -0.14f), new Vector2(0.27f, -0.549f),
+            new Vector2(0.99f, -0.09f), new Vector2(0.99f, 0.09f),
+            new Vector2(0.27f, 0.549f), new Vector2(-0.62f, 0.14f)
         };
-
         _collider.isTrigger = true;
 
         // VisualはPlayerの子として作成する。
@@ -212,8 +210,9 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
     {
         Rect rect = _camera.pixelRect;
 
-        float marginX = rect.width * 0.02f;
-        float marginY = rect.height * 0.02f;
+        float radius = new Vector2(0.99f, 0.09f).magnitude * 0.5f;
+        float marginY = rect.height * radius / (2f * _camera.orthographicSize);
+        float marginX = Mathf.Max(rect.width * 0.02f, marginY);
 
         Vector2 clamped = new Vector2(
             Mathf.Clamp(
@@ -275,59 +274,35 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
     }
 
     [Test]
-    public void VisualRotation_DoesNotRotatePlayerOrCollider()
+    public void Rotation_VisualAndColliderShareTheSmoothedAngle()
     {
-        Quaternion initialPlayerRotation =
-            _playerObject.transform.rotation;
-
-        Vector3 initialPlayerScale =
-            _playerObject.transform.localScale;
-
-        Physics2D.SyncTransforms();
-
-        Bounds initialColliderBounds = _collider.bounds;
-
-        SetField(_controller, "_currentAngle", 0f);
         SetField(_controller, "_targetAngle", 135f);
-        SetField(_controller, "_angularVelocity", 0f);
-
-        // 複数の回転更新を模擬する。
         for (int i = 0; i < 60; i++)
         {
-            InvokeController(
-                "UpdateVisualRotation",
-                1f / 60f);
+            InvokeController("MoveAndRotate", Vector2.zero, 1f / 60f);
+            Assert.That(_visualObject.transform.rotation, Is.EqualTo(_collider.transform.rotation));
         }
+        Assert.That(Mathf.Abs(Mathf.DeltaAngle(_collider.transform.eulerAngles.z, 135f)), Is.LessThan(0.1f));
+    }
 
-        Physics2D.SyncTransforms();
-
-        Assert.That(
-            Quaternion.Angle(
-                _visualObject.transform.localRotation,
-                Quaternion.identity),
-            Is.GreaterThan(10f));
-
-        Assert.That(
-            Quaternion.Angle(
-                _playerObject.transform.rotation,
-                initialPlayerRotation),
-            Is.LessThan(0.001f));
-
-        Assert.That(
-            _playerObject.transform.localScale,
-            Is.EqualTo(initialPlayerScale));
-
-        Assert.That(
-            Vector3.Distance(
-                _collider.bounds.center,
-                initialColliderBounds.center),
-            Is.LessThan(0.001f));
-
-        Assert.That(
-            Vector3.Distance(
-                _collider.bounds.size,
-                initialColliderBounds.size),
-            Is.LessThan(0.001f));
+    [Test]
+    public void AbruptReversals_KeepTailAndFinsOutsideBodyDuringInterpolation()
+    {
+        foreach (int target in new[] { 0, 180, 45, 225, 90, 270, 135, 315 })
+        {
+            SetField(_controller, "_targetAngle", (float)target);
+            for (int frame = 0; frame < 24; frame++)
+            {
+                InvokeController("MoveAndRotate", Vector2.zero, 1f / 60f);
+                Physics2D.SyncTransforms();
+                var visual = _visualObject.transform;
+                Assert.IsFalse(_collider.OverlapPoint(-visual.right * 0.45f));
+                Assert.IsFalse(_collider.OverlapPoint(visual.up * 0.35f));
+                Assert.IsTrue(_collider.OverlapPoint(visual.right * 0.43f));
+            }
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(
+                _visualObject.transform.eulerAngles.z, target)), Is.LessThan(0.1f));
+        }
     }
 
     [Test]
@@ -345,25 +320,26 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
 
         MoveMouseAndUpdate(new Vector2(260f, 90f));
 
-        // 敵の左端1.9からプレイヤーの半幅0.2を引いた位置。
+        // 敵の左端1.9からプレイヤーの口先までの距離0.495を引いた位置。
         Assert.That(_playerObject.transform.position.x,
-            Is.EqualTo(1.7f).Within(0.03f));
+            Is.EqualTo(1.405f).Within(0.03f));
         Assert.That(_playerObject.transform.position.y,
             Is.EqualTo(0f).Within(0.001f));
     }
 
     [Test]
-    public void StopOnHit_AfterMouseStops_KeepsLastDiagonalDirection()
+    public void StopOnHit_AfterMouseStops_KeepsInterpolatedPose()
     {
         Vector2 target = GetScreenCenter() + new Vector2(-40f, 40f);
         MoveMouseAndUpdate(target);
         MoveMouseAndUpdate(target);
+        var position = _playerObject.transform.position;
+        var rotation = _visualObject.transform.rotation;
+        bool flip = _spriteRenderer.flipY;
         InvokeController("StopOnHit");
-
-        Assert.That(Vector3.Angle(_visualObject.transform.right,
-            new Vector3(-1f, 1f, 0f)), Is.LessThan(0.1f));
-        Assert.IsTrue(_spriteRenderer.flipY);
-        Assert.That(_playerObject.transform.rotation, Is.EqualTo(Quaternion.identity));
+        Assert.That(_visualObject.transform.rotation, Is.EqualTo(rotation));
+        Assert.That(_spriteRenderer.flipY, Is.EqualTo(flip));
+        Assert.That(_playerObject.transform.position, Is.EqualTo(position));
     }
 
     [UnityTest]
@@ -380,15 +356,13 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
         SetField(manager, "_gameOverTransition", transition);
         SetField(manager, "_gameStarted", true);
         SetField(manager, "_playerController", _controller);
-        SetField(_controller, "_currentAngle", 180f);
-        _visualObject.transform.localRotation = Quaternion.Euler(0, 0, 180f);
         SetField(_playerCollision, "gameManager", manager);
         LogAssert.Expect(LogType.Warning,
             "GameManager: PlayerまたはMain Cameraが見つかりません。");
         _gameManagerObject.SetActive(true);
         CreateEnemy(new Vector3(2f, 0f, 0f), new Vector2(0.2f, 0.5f));
 
-        const string key = "LastSurvivalTime";
+        const string key = "V3_LastSurvivalTime";
         bool hadScore = PlayerPrefs.HasKey(key);
         float previousScore = PlayerPrefs.GetFloat(key);
         var gameOver = manager.GetType().GetProperty("GameOver");
@@ -399,7 +373,7 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
             InvokeController("Update");
             Vector3 contact = _playerObject.transform.position;
             Assert.That(_visualObject.transform.right.x, Is.GreaterThan(0.999f));
-            Assert.That(contact.x, Is.EqualTo(1.7f).Within(0.03f));
+            Assert.That(contact.x, Is.EqualTo(1.405f).Within(0.03f));
             Assert.IsFalse((bool)gameOver.GetValue(manager));
 
             Set(_mouse.position, new Vector2(80f, 90f));
@@ -498,6 +472,7 @@ public sealed class PlayerControllerPlayModeTests : InputTestFixture
     {
         _enemyObject = new GameObject("TestEnemy");
         _enemyObject.tag = "Enemy";
+        _enemyObject.AddComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Kinematic;
         _enemyObject.transform.position = position;
 
         BoxCollider2D enemyCollider =

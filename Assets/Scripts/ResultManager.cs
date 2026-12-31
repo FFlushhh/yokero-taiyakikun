@@ -19,9 +19,6 @@ public sealed class ResultManager : MonoBehaviour
     private const int RankingCount = 5;
     private const int NoRankIndex = -1;
 
-    private const string SurvivalTimeKey = "LastSurvivalTime";
-    private const string RankingKeyPrefix = "Rank";
-
     private const float HighlightSpeed = 4f;
     private const float HighlightMinAlpha = 0.5f;
 
@@ -112,7 +109,7 @@ public sealed class ResultManager : MonoBehaviour
         _hasApplicationFocus = Application.isFocused;
 
         _lastTime = PlayerPrefs.GetFloat(
-            SurvivalTimeKey,
+            ScoreKeys.LastTime,
             0f);
 
         UpdateResultBackground();
@@ -516,7 +513,7 @@ public sealed class ResultManager : MonoBehaviour
         for (int i = 0; i < RankingCount; i++)
         {
             _ranks[i] = PlayerPrefs.GetFloat(
-                $"{RankingKeyPrefix}{i + 1}",
+                $"{ScoreKeys.RankingPrefix}{i + 1}",
                 0f);
         }
     }
@@ -551,7 +548,7 @@ public sealed class ResultManager : MonoBehaviour
         for (int i = 0; i < RankingCount; i++)
         {
             PlayerPrefs.SetFloat(
-                $"{RankingKeyPrefix}{i + 1}",
+                $"{ScoreKeys.RankingPrefix}{i + 1}",
                 _ranks[i]);
         }
 
@@ -632,7 +629,7 @@ public sealed class ResultManager : MonoBehaviour
         for (int i = 0; i < RankingCount; i++)
         {
             PlayerPrefs.DeleteKey(
-                $"{RankingKeyPrefix}{i + 1}");
+                $"{ScoreKeys.RankingPrefix}{i + 1}");
         }
 
         PlayerPrefs.Save();

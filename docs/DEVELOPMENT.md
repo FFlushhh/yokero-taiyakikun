@@ -119,6 +119,8 @@ Unity Editorで`Assets/Scenes/TitleScene.unity`を開き、Playボタンから�
 
 ## 敵の遊泳と判定
 
+[自機・敵の判定比較と手動確認項目](HITBOX_55.md)に、原画と判定の重ね合わせ、経路の比較条件、ランキングの保存先を記載しています。
+
 [通常敵・巨大敵の設定、Editor検査、EditMode・PlayModeと実機検証](ENEMY_SWIM_AND_HITBOX.md)を参照してください。
 
 ## メインゲームの背景スクロール

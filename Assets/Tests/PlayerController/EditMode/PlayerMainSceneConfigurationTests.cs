@@ -27,8 +27,11 @@
  */
 
 using System;
+using System.IO;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -113,26 +116,69 @@ public sealed class PlayerMainSceneConfigurationTests
     }
     
     [Test]
-    public void Player_UsesEnabledPolygonTriggerCollider()
+    public void Player_UsesOneSymmetricConvexBody()
     {
-        PolygonCollider2D polygon =
-            _player.GetComponent<PolygonCollider2D>();
-
-        Assert.That(polygon, Is.Not.Null);
-        Assert.That(polygon.enabled, Is.True);
-        Assert.That(polygon.isTrigger, Is.True);
-
-        Assert.That(
-            polygon.GetTotalPointCount(),
-            Is.GreaterThan(2));
-
-        CapsuleCollider2D capsule =
-            _player.GetComponent<CapsuleCollider2D>();
-
-        if (capsule != null)
+        var body = _player.GetComponent<PolygonCollider2D>();
+        Assert.That(body.enabled && body.isTrigger, Is.True);
+        Assert.That(body.offset, Is.EqualTo(Vector2.zero));
+        Assert.That(body.pathCount, Is.EqualTo(1));
+        var points = body.points;
+        Assert.That(points.Length, Is.EqualTo(16));
+        Assert.That(points.Max(v => v.x) * 0.5f, Is.EqualTo(0.495f).Within(0.0001f));
+        Assert.That(points.Max(v => v.y) * 0.5f, Is.EqualTo(0.2745f).Within(0.0001f));
+        for (int i = 0; i < points.Length; i++)
         {
-            Assert.That(capsule.enabled, Is.False);
+            var p = points[i];
+            Assert.That(points, Does.Contain(new Vector2(p.x, -p.y)));
+            var a = points[(i + 1) % points.Length] - p;
+            var b = points[(i + 2) % points.Length] - p;
+            Assert.That(a.x * b.y - a.y * b.x, Is.Positive);
         }
+        Assert.That(_visual.localPosition, Is.EqualTo(Vector3.zero));
+        Assert.That(_visual.localRotation, Is.EqualTo(Quaternion.identity));
+        foreach (var other in _player.GetComponentsInChildren<Collider2D>(true))
+            if (other != body) Assert.That(other.enabled, Is.False);
+    }
+
+    [Test]
+    public void BodyPolygon_StaysInsideAllSwimFrames()
+    {
+        const string sheet = "Assets/Art/Characters/TaiyakiKun/Sheets/TaiyakiKun_Swim_8x1_3072x288.png";
+        var frames = AssetDatabase.LoadAllAssetsAtPath(sheet).OfType<Sprite>().ToArray();
+        Assert.That(frames.Length, Is.EqualTo(8));
+        var points = _player.GetComponent<PolygonCollider2D>().points;
+        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        try
+        {
+            Assert.IsTrue(texture.LoadImage(File.ReadAllBytes(sheet)));
+            var pixels = texture.GetPixels32();
+            foreach (var frame in frames)
+            {
+                Assert.That(frame.pivot, Is.EqualTo(frame.rect.size / 2));
+                float scale = (float)texture.width / frame.texture.width;
+                Vector2 center = (frame.rect.position + frame.pivot) * scale;
+                float units = frame.pixelsPerUnit * scale / _visual.localScale.x;
+                for (int y = 0; y < texture.height; y++)
+                for (int x = (int)(frame.rect.xMin * scale); x < frame.rect.xMax * scale; x++)
+                {
+                    if (pixels[y * texture.width + x].a >= 128) continue;
+                    var point = (new Vector2(x + 0.5f, y + 0.5f) - center) / units;
+                    if (Inside(points, point)) Assert.Fail($"{frame.name} ({x}, {y}) が透明です");
+                }
+            }
+        }
+        finally { UnityEngine.Object.DestroyImmediate(texture); }
+    }
+
+    private static bool Inside(Vector2[] points, Vector2 point)
+    {
+        for (int i = 0; i < points.Length; i++)
+        {
+            Vector2 a = points[(i + 1) % points.Length] - points[i];
+            Vector2 b = point - points[i];
+            if (a.x * b.y < a.y * b.x) return false;
+        }
+        return true;
     }
 
     [Test]
