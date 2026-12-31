@@ -1306,7 +1306,8 @@ public sealed partial class ResultPresentationPlayModeTests
         yield return WaitForReady();
 
         AssertRankingLayout(NoRankIndex);
-        Assert.That(_rankingText.GetParsedText().TrimEnd(), Does.EndWith("ー"));
+        string lastRow = _rankingText.GetParsedText().TrimEnd().Split('\n')[RankingCount - 1];
+        Assert.That(lastRow.Split(':')[1].Trim(), Is.EqualTo("ー"));
         Assert.That(_survivalTimeText.text, Is.EqualTo("0.00秒"));
     }
 
