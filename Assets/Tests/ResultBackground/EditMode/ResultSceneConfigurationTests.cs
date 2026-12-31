@@ -474,7 +474,7 @@ public sealed class ResultSceneConfigurationTests
     }
 
     [Test]
-    public void ResultColumns_AlignHeadingsValuesAndButtonsSymmetrically()
+    public void ResultColumns_AlignHeadingsAndValuesWithOriginalButtons()
     {
         var record = (TMP_Text)GetField("_survivalTimeText");
         var ranking = (TMP_Text)GetField("_rankingText");
@@ -492,8 +492,6 @@ public sealed class ResultSceneConfigurationTests
         Vector2 retryCenter = Center((RectTransform)retry.transform);
         Vector2 titleCenter = Center((RectTransform)title.transform);
 
-        Assert.That(left.x, Is.LessThan(0f));
-        Assert.That(right.x, Is.EqualTo(-left.x).Within(0.01f));
         Assert.That(Center(record.rectTransform).x, Is.EqualTo(left.x).Within(0.01f));
         Assert.That(retryCenter.x, Is.EqualTo(left.x).Within(0.01f));
         Assert.That(titleCenter.x, Is.EqualTo(right.x).Within(0.01f));
@@ -509,17 +507,16 @@ public sealed class ResultSceneConfigurationTests
             Is.EqualTo(Center(ranking.rectTransform).y).Within(0.01f));
     }
 
-    [Test]
-    public void ResultButtons_HaveMatchingSizeAndPreserveSpriteAspect()
+    [TestCase("_retryButton", -425f)]
+    [TestCase("_backToTitleButton", 435f)]
+    public void ResultButtons_KeepOriginalLayout(string fieldName, float x)
     {
-        var retry = ((Button)GetField("_retryButton")).image;
-        var title = ((Button)GetField("_backToTitleButton")).image;
-
-        Assert.That(retry.preserveAspect, Is.True);
-        Assert.That(title.preserveAspect, Is.True);
-        Assert.That(retry.rectTransform.rect.size, Is.EqualTo(title.rectTransform.rect.size));
-        Assert.That(retry.rectTransform.localScale, Is.EqualTo(Vector3.one));
-        Assert.That(title.rectTransform.localScale, Is.EqualTo(Vector3.one));
+        var button = (Button)GetField(fieldName);
+        var rect = (RectTransform)button.transform;
+        Assert.That(rect.anchoredPosition, Is.EqualTo(new Vector2(x, -300f)));
+        Assert.That(rect.sizeDelta, Is.EqualTo(new Vector2(160f, 30f)));
+        Assert.That(rect.localScale, Is.EqualTo(new Vector3(3f, 3f, 1f)));
+        Assert.That(button.image.preserveAspect, Is.False);
     }
 
     [Test]
