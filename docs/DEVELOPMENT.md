@@ -30,6 +30,23 @@ Unity Editorのバージョンは`ProjectSettings/ProjectVersion.txt`、パッ�
 
 プロジェクトが使用するパッケージは`Packages/manifest.json`で管理されています。依存関係の詳細は`Packages/packages-lock.json`を参照してください。
 
+<a id="unityroom"></a>
+### unityroom版のランキング設定
+
+通常の開発やEditorでのテストに認証キーは不要です。[公式SDK v0.1.0](https://github.com/unityroom/unityroom-sdk/tree/v0.1.0) はPackage Managerで取得します。
+
+1. [unityroomの設定手順](https://help.unityroom.com/2e9dc3ed5de980d5a10ce7ebb145e069)に沿って対象ゲームの「API利用設定」でAPIを有効にし、HMAC認証用キーを発行します。
+2. スコアボード **1** を「生存時間」用に設定します。単位は秒、表示は小数2桁、長い記録を上位とする降順で自己ベストを残します。別の番号を使う場合は `Assets/Scripts/UnityroomRanking.cs` の `ScoreboardId` を合わせてください。
+3. unityroom用のWebビルド時だけ、`Assets/Resources/UnityroomHmacKey.txt` にキーのみを1行で保存します。ファイルとその `.meta` はGit管理対象外です。キーをIssueやPRに貼らないでください。
+4. Web向けにビルドしてunityroomにアップロードします。キーは配布データに含まれるため、他の配布先向けにビルドする前にファイルを取り除いてください。キーを変更したときは再ビルドします。
+
+被弾またはタイムアップで確定した秒数をリザルトと同じ小数2桁にして、端末内の順位に関係なく1回送信します。Editor、Web以外のビルド、キー未設定、デバッグ用の開始時間を指定した場合は送信しません。通信失敗時は警告を出し、再送は行いません。端末内の保存・順位判定には1/100秒未満を切り捨てた整数を使い、送信時に100で割って秒に戻します。
+
+**公開前の確認**
+
+- unityroom上で被弾して、リザルトの秒数とスコアボード1の記録が一致することを確認します。再挑戦で短い記録を出しても自己ベストが残り、より長い記録で更新されることを確認します。
+- 180秒のタイムアップ時に180.00秒が登録されること、送信中や通信失敗時にもリザルトの表示・リトライ・タイトル復帰ができることを確認します。
+
 ## 3. ゲームの実行
 
 Unity Editorで`Assets/Scenes/TitleScene.unity`を開き、Playボタンから実行します。

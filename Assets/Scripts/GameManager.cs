@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem; // Mouse.current を使う
 using System.Collections;
+using System.Threading.Tasks;
 
 /// <summary>
 /// MainScene の基礎管理クラス（変更版）
@@ -43,10 +44,12 @@ public class GameManager : MonoBehaviour
     [Header("Game Over Transition")]
     [SerializeField] private GameOverTransition _gameOverTransition;
 
+    private System.Func<int, Task> _sendScoreAsync = UnityroomRanking.SendAsync;
     private float _startTime;
     private bool _gameOver = false;
     public bool GameOver => _gameOver;
     private bool _hitPending;
+    private bool _physicsHitPending;
     public bool IsEnding => _hitPending || _gameOver;
 
     private float? _readySince;
@@ -161,21 +164,29 @@ public class GameManager : MonoBehaviour
 
         if (!IsEnding && _gameStarted)
         {
-            float elapsed = Time.time - _startTime;
-            if (survivalTimeText != null)
-            survivalTimeText.text =
-                $"<mspace=0.72em>{elapsed:F2}</mspace>";
-
-            if (elapsed >= forcedEndTime)
+            if (UpdateClock() >= TimeLimit)
                 EndGameForced();
         }
-        else
+        else if (_physicsHitPending)
         {
-            // ゲーム開始前は時間表示を0.00にしておく（任意）
-            if (survivalTimeText != null && !_gameStarted)
-                survivalTimeText.text =
-                    "<mspace=0.72em>0.00</mspace>";
+            // Trigger 内の時刻は物理ステップ基準。描画フレームの時刻で決着を付ける。
+            _physicsHitPending = false;
+            ResolveHit();
         }
+        else if (!_gameStarted && survivalTimeText != null)
+        {
+            survivalTimeText.text = "<mspace=0.72em>0.00</mspace>";
+        }
+    }
+
+    private int TimeLimit => SurvivalRecord.ToCentiseconds(forcedEndTime);
+
+    private int UpdateClock()
+    {
+        int score = Mathf.Min(SurvivalRecord.ToCentiseconds(ElapsedGameTime), TimeLimit);
+        if (survivalTimeText != null)
+            survivalTimeText.text = $"<mspace=0.72em>{SurvivalRecord.Format(score)}</mspace>";
+        return score;
     }
 
     /// <summary>
@@ -329,7 +340,6 @@ public class GameManager : MonoBehaviour
 
         HideStartSignal();
         _hitPending = true;
-        float survivalTime = ElapsedGameTime;
 
         // プレイヤー操作を停止する。
         if (_playerController != null)
@@ -348,10 +358,26 @@ public class GameManager : MonoBehaviour
             enemy.enabled = false;
         }
 
-        StartCoroutine(FinishHitAfterRender(survivalTime));
+        if (Time.inFixedTimeStep)
+            _physicsHitPending = true;
+        else
+            ResolveHit();
     }
 
-    private IEnumerator FinishHitAfterRender(float survivalTime)
+    private void ResolveHit()
+    {
+        int score = UpdateClock();
+        if (score >= TimeLimit)
+        {
+            _hitPending = false;
+            EndGameForced();
+            return;
+        }
+
+        StartCoroutine(FinishHitAfterRender(score));
+    }
+
+    private IEnumerator FinishHitAfterRender(int score)
     {
         // 物理更新中の接触でも、接触姿勢を描画してから終了する。
         // バッチ実行では描画されないため、次フレームまで待つ。
@@ -362,9 +388,7 @@ public class GameManager : MonoBehaviour
 
         _gameOver = true;
         _hitPending = false;
-        GameOverReasonContext.SetReason(GameOverReason.EnemyCollision);
-        PlayerPrefs.SetFloat(ScoreKeys.LastTime, survivalTime);
-        PlayerPrefs.Save();
+        SaveResult(GameOverReason.EnemyCollision, score);
 
         // ゲームBGMを停止する。
         if (_bgm != null)
@@ -375,7 +399,7 @@ public class GameManager : MonoBehaviour
         // Sceneへ即時遷移せず、ゲームオーバー演出を開始する。
         if (_gameOverTransition != null)
         {
-            _gameOverTransition.Play(survivalTime);
+            _gameOverTransition.Play(score);
         }
         else
         {
@@ -396,16 +420,35 @@ public class GameManager : MonoBehaviour
         if (IsEnding) return;
 
         _gameOver = true;
+        HideStartSignal();
 
-        // 制限時間によるゲーム終了を記録する。
-        GameOverReasonContext.SetReason(
-            GameOverReason.TimeLimit);
-
-        PlayerPrefs.SetFloat(ScoreKeys.LastTime, forcedEndTime);
-        PlayerPrefs.Save();
+        SaveResult(GameOverReason.TimeLimit, TimeLimit);
 
         if (_bgm != null) _bgm.Stop();
 
         SceneManager.LoadScene("ResultScene");
+    }
+
+    private void SaveResult(GameOverReason reason, int score)
+    {
+        GameOverReasonContext.SetReason(reason);
+        PlayerPrefs.SetInt(ScoreKeys.LastTime, score);
+        PlayerPrefs.Save();
+
+        // 記録を確定したプレイだけを送信し、シーン遷移は通信完了を待たない。
+        if (_gameStarted && debugStartTime == 0f)
+            _ = SubmitScoreAsync(score);
+    }
+
+    private async Task SubmitScoreAsync(int score)
+    {
+        try
+        {
+            await _sendScoreAsync(score);
+        }
+        catch (System.Exception error)
+        {
+            Debug.LogWarning($"unityroomへのスコア送信に失敗しました（{error.GetType().Name}）。");
+        }
     }
 }

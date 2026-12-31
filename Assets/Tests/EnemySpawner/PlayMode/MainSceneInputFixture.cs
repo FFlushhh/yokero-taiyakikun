@@ -14,8 +14,8 @@ using Random = UnityEngine.Random;
 
 public abstract class MainSceneInputFixture
 {
-    protected const string Score = "V3_LastSurvivalTime";
-    private readonly Dictionary<string, float?> _backup = new Dictionary<string, float?>();
+    protected const string Score = "V4_LastSurvivalTime";
+    private readonly Dictionary<string, int?> _backup = new Dictionary<string, int?>();
     private Random.State _random;
     private float _scale, _captureDelta;
     protected SimulationMode2D _simulation;
@@ -42,8 +42,8 @@ public abstract class MainSceneInputFixture
         _reason = Reason.GetValue(null);
         _pending = Pending.GetValue(null);
         _backup.Clear();
-        foreach (string key in new[] { Score, "V3_Rank1", "V3_Rank2", "V3_Rank3", "V3_Rank4", "V3_Rank5" })
-            _backup[key] = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetFloat(key) : (float?)null;
+        foreach (string key in new[] { Score, "V4_Rank1", "V4_Rank2", "V4_Rank3", "V4_Rank4", "V4_Rank5" })
+            _backup[key] = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetInt(key) : (int?)null;
         _input.Setup();
         _inputReady = true;
         _mouse = InputSystem.AddDevice<Mouse>();
@@ -122,7 +122,7 @@ public abstract class MainSceneInputFixture
             Pending.SetValue(null, _pending);
             foreach (var pair in _backup)
             {
-                if (pair.Value.HasValue) PlayerPrefs.SetFloat(pair.Key, pair.Value.Value);
+                if (pair.Value.HasValue) PlayerPrefs.SetInt(pair.Key, pair.Value.Value);
                 else PlayerPrefs.DeleteKey(pair.Key);
             }
             PlayerPrefs.Save();
