@@ -48,7 +48,7 @@ public sealed class ResultBackgroundPlayModeTests
 {
     private const string SceneName = "ResultScene";
     private const string SurvivalTimeKey =
-        "V3_LastSurvivalTime";
+        "V4_LastSurvivalTime";
 
     private const float TimeoutSeconds = 20f;
 
@@ -57,7 +57,10 @@ public sealed class ResultBackgroundPlayModeTests
         BindingFlags.Public |
         BindingFlags.NonPublic;
 
-    private readonly Dictionary<string, float> _savedValues =
+    private readonly Dictionary<string, int> _savedValues =
+        new Dictionary<string, int>();
+
+    private readonly Dictionary<string, float> _legacyValues =
         new Dictionary<string, float>();
 
     private readonly HashSet<string> _missingKeys =
@@ -70,22 +73,16 @@ public sealed class ResultBackgroundPlayModeTests
     private GameObject _gameOverRoot;
     private GameObject _gameClearRoot;
 
-    private static readonly float[] BoundaryTimes =
+    private static readonly int[] BoundaryTimes =
     {
-        0f,
-        30f,
-        59.99f,
-        59.999f,
-        60f,
-        60.001f,
-        90f,
-        180f
+        0, 3000, 5999, 6000, 6001, 9000, 17999, 18000
     };
 
     [SetUp]
     public void SetUp()
     {
         _savedValues.Clear();
+        _legacyValues.Clear();
         _missingKeys.Clear();
 
         _originalTimeScale = Time.timeScale;
@@ -95,9 +92,9 @@ public sealed class ResultBackgroundPlayModeTests
 
         for (int i = 1; i <= 5; i++)
         {
-            BackupKey($"V3_Rank{i}");
+            BackupKey($"V4_Rank{i}");
 
-            PlayerPrefs.SetFloat($"V3_Rank{i}", 0f);
+            PlayerPrefs.SetInt($"V4_Rank{i}", 0);
         }
 
         PlayerPrefs.Save();
@@ -144,12 +141,15 @@ public sealed class ResultBackgroundPlayModeTests
         }
         finally
         {
-            foreach (KeyValuePair<string, float> entry
+            foreach (KeyValuePair<string, int> entry
                 in _savedValues)
             {
-                PlayerPrefs.SetFloat(
+                PlayerPrefs.SetInt(
                     entry.Key, entry.Value);
             }
+
+            foreach (var entry in _legacyValues)
+                PlayerPrefs.SetFloat(entry.Key, entry.Value);
 
             foreach (string key in _missingKeys)
             {
@@ -171,21 +171,19 @@ public sealed class ResultBackgroundPlayModeTests
     [UnityTest]
     public IEnumerator ResultScene_SelectsCorrectBackground(
         [ValueSource(nameof(BoundaryTimes))]
-        float survivalTime)
+        int centiseconds)
     {
-        yield return LoadResultScene(survivalTime);
+        PlayerPrefs.SetInt(SurvivalTimeKey, centiseconds);
+        yield return OpenResultScene();
 
         bool expectedGameClear =
-            survivalTime >= 60f;
+            centiseconds >= 6000;
 
         AssertBackgroundState(expectedGameClear);
 
-        float actualSurvivalTime =
-            (float)GetField("_lastTime");
-
-        Assert.That(
-            actualSurvivalTime,
-            Is.EqualTo(survivalTime));
+        Assert.That(GetField("_lastTime"), Is.EqualTo(centiseconds));
+        var label = (TMP_Text)GetField("_survivalTimeText");
+        Assert.That(label.text, Is.EqualTo($"{centiseconds / 100}.{centiseconds % 100:D2}秒"));
 
         yield return null;
 
@@ -209,15 +207,15 @@ public sealed class ResultBackgroundPlayModeTests
         AssertBackgroundState(false);
 
         Assert.That(
-            (float)GetField("_lastTime"),
-            Is.EqualTo(0f));
+            GetField("_lastTime"),
+            Is.EqualTo(0));
 
         TMP_Text survivalText =
             (TMP_Text)GetField("_survivalTimeText");
 
         Assert.That(
             survivalText.text,
-            Is.EqualTo($"{0f:F2}秒"));
+            Is.EqualTo("0.00秒"));
     }
 
     // ----------------------------------------
@@ -241,16 +239,16 @@ public sealed class ResultBackgroundPlayModeTests
     // ----------------------------------------
 
     [UnityTest]
-    public IEnumerator NewHitbox_DoesNotReadOrOverwriteLegacyScores()
+    public IEnumerator IntegerRanking_DoesNotReadOrOverwriteLegacyScores()
     {
-        var previousVersions = new[] { "", "V2_" };
+        var previousVersions = new[] { "", "V2_", "V3_" };
         foreach (string prefix in previousVersions)
         {
-            BackupKey(prefix + "LastSurvivalTime");
+            BackupLegacyKey(prefix + "LastSurvivalTime");
             PlayerPrefs.SetFloat(prefix + "LastSurvivalTime", 180f);
             for (int i = 1; i <= 5; i++)
             {
-                BackupKey($"{prefix}Rank{i}");
+                BackupLegacyKey($"{prefix}Rank{i}");
                 PlayerPrefs.SetFloat($"{prefix}Rank{i}", 180f - i);
             }
         }
@@ -290,6 +288,17 @@ public sealed class ResultBackgroundPlayModeTests
 
         AssertRanking(
             150f, 120f, 90f, 60f, 30f);
+    }
+
+    [UnityTest]
+    public IEnumerator TimeLimitTies_KeepEarlierRecordsFirst()
+    {
+        SetRanking(180f, 180f, 180f, 180f, 179.99f);
+        yield return LoadResultScene(180f);
+        Assert.That(GetField("_newRankIndex"), Is.EqualTo(4));
+        yield return LoadResultScene(180f);
+        Assert.That(GetField("_newRankIndex"), Is.EqualTo(-1));
+        AssertRanking(180f, 180f, 180f, 180f, 180f);
     }
 
     [UnityTest]
@@ -532,9 +541,9 @@ public sealed class ResultBackgroundPlayModeTests
 
     private IEnumerator LoadResultScene(float survivalTime)
     {
-        PlayerPrefs.SetFloat(
+        PlayerPrefs.SetInt(
             SurvivalTimeKey,
-            survivalTime);
+            Mathf.RoundToInt(survivalTime * 100));
 
         PlayerPrefs.Save();
 
@@ -641,8 +650,8 @@ public sealed class ResultBackgroundPlayModeTests
 
         for (int i = 0; i < scores.Length; i++)
         {
-            PlayerPrefs.SetFloat(
-                $"V3_Rank{i + 1}", scores[i]);
+            PlayerPrefs.SetInt(
+                $"V4_Rank{i + 1}", Mathf.RoundToInt(scores[i] * 100));
         }
 
         PlayerPrefs.Save();
@@ -659,16 +668,16 @@ public sealed class ResultBackgroundPlayModeTests
 
         for (int i = 0; i < expectedScores.Length; i++)
         {
-            string key = $"V3_Rank{i + 1}";
+            string key = $"V4_Rank{i + 1}";
 
             Assert.That(PlayerPrefs.HasKey(key), Is.True);
 
-            float actualScore = PlayerPrefs.GetFloat(key);
+            int actualScore = PlayerPrefs.GetInt(key);
 
             Assert.That(
                 actualScore,
-                Is.EqualTo(expectedScores[i]),
-                $"V3_Rank{i + 1}が不正です。");
+                Is.EqualTo(Mathf.RoundToInt(expectedScores[i] * 100)),
+                $"V4_Rank{i + 1}が不正です。");
 
             Assert.That(
                 actualScore,
@@ -683,12 +692,20 @@ public sealed class ResultBackgroundPlayModeTests
     // PlayerPrefsのバックアップ
     // ----------------------------------------
 
+    private void BackupLegacyKey(string key)
+    {
+        if (PlayerPrefs.HasKey(key))
+            _legacyValues[key] = PlayerPrefs.GetFloat(key);
+        else
+            _missingKeys.Add(key);
+    }
+
     private void BackupKey(string key)
     {
         if (PlayerPrefs.HasKey(key))
         {
             _savedValues[key] =
-                PlayerPrefs.GetFloat(key);
+                PlayerPrefs.GetInt(key);
         }
         else
         {

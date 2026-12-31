@@ -45,6 +45,7 @@ public class GameManager : MonoBehaviour
     private bool _gameOver = false;
     public bool GameOver => _gameOver;
     private bool _hitPending;
+    private bool _physicsHitPending;
     public bool IsEnding => _hitPending || _gameOver;
 
     private bool _gameStarted = false;
@@ -155,21 +156,29 @@ public class GameManager : MonoBehaviour
     {
         if (!IsEnding && _gameStarted)
         {
-            float elapsed = Time.time - _startTime;
-            if (survivalTimeText != null)
-            survivalTimeText.text =
-                $"<mspace=0.72em>{elapsed:F2}</mspace>";
-
-            if (elapsed >= forcedEndTime)
+            if (UpdateClock() >= TimeLimit)
                 EndGameForced();
         }
-        else
+        else if (_physicsHitPending)
         {
-            // ゲーム開始前は時間表示を0.00にしておく（任意）
-            if (survivalTimeText != null && !_gameStarted)
-                survivalTimeText.text =
-                    "<mspace=0.72em>0.00</mspace>";
+            // Trigger 内の時刻は物理ステップ基準。描画フレームの時刻で決着を付ける。
+            _physicsHitPending = false;
+            ResolveHit();
         }
+        else if (!_gameStarted && survivalTimeText != null)
+        {
+            survivalTimeText.text = "<mspace=0.72em>0.00</mspace>";
+        }
+    }
+
+    private int TimeLimit => SurvivalRecord.ToCentiseconds(forcedEndTime);
+
+    private int UpdateClock()
+    {
+        int score = Mathf.Min(SurvivalRecord.ToCentiseconds(ElapsedGameTime), TimeLimit);
+        if (survivalTimeText != null)
+            survivalTimeText.text = $"<mspace=0.72em>{SurvivalRecord.Format(score)}</mspace>";
+        return score;
     }
 
     /// <summary>
@@ -354,7 +363,6 @@ public class GameManager : MonoBehaviour
             return;
 
         _hitPending = true;
-        float survivalTime = ElapsedGameTime;
 
         // プレイヤー操作を停止する。
         if (_playerController != null)
@@ -373,10 +381,26 @@ public class GameManager : MonoBehaviour
             enemy.enabled = false;
         }
 
-        StartCoroutine(FinishHitAfterRender(survivalTime));
+        if (Time.inFixedTimeStep)
+            _physicsHitPending = true;
+        else
+            ResolveHit();
     }
 
-    private IEnumerator FinishHitAfterRender(float survivalTime)
+    private void ResolveHit()
+    {
+        int score = UpdateClock();
+        if (score >= TimeLimit)
+        {
+            _hitPending = false;
+            EndGameForced();
+            return;
+        }
+
+        StartCoroutine(FinishHitAfterRender(score));
+    }
+
+    private IEnumerator FinishHitAfterRender(int score)
     {
         // 物理更新中の接触でも、接触姿勢を描画してから終了する。
         // バッチ実行では描画されないため、次フレームまで待つ。
@@ -388,7 +412,7 @@ public class GameManager : MonoBehaviour
         _gameOver = true;
         _hitPending = false;
         GameOverReasonContext.SetReason(GameOverReason.EnemyCollision);
-        PlayerPrefs.SetFloat(ScoreKeys.LastTime, survivalTime);
+        PlayerPrefs.SetInt(ScoreKeys.LastTime, score);
         PlayerPrefs.Save();
 
         // ゲームBGMを停止する。
@@ -400,7 +424,7 @@ public class GameManager : MonoBehaviour
         // Sceneへ即時遷移せず、ゲームオーバー演出を開始する。
         if (_gameOverTransition != null)
         {
-            _gameOverTransition.Play(survivalTime);
+            _gameOverTransition.Play(score);
         }
         else
         {
@@ -426,7 +450,7 @@ public class GameManager : MonoBehaviour
         GameOverReasonContext.SetReason(
             GameOverReason.TimeLimit);
 
-        PlayerPrefs.SetFloat(ScoreKeys.LastTime, forcedEndTime);
+        PlayerPrefs.SetInt(ScoreKeys.LastTime, TimeLimit);
         PlayerPrefs.Save();
 
         if (_bgm != null) _bgm.Stop();

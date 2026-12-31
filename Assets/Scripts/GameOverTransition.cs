@@ -46,7 +46,7 @@ public sealed class GameOverTransition : MonoBehaviour
     /// ゲームオーバー演出を開始する。
     /// 重複して呼ばれても1回だけ実行する。
     /// </summary>
-    public void Play(float survivalTime)
+    public void Play(int centiseconds)
     {
         if (_isPlaying)
         {
@@ -55,7 +55,7 @@ public sealed class GameOverTransition : MonoBehaviour
 
         _isPlaying = true;
 
-        AudioClip clip = SelectClip(survivalTime);
+        AudioClip clip = SelectClip(centiseconds);
         if (_gameOverSE != null && clip != null)
         {
             _gameOverSE.PlayOneShot(clip);
@@ -70,9 +70,9 @@ public sealed class GameOverTransition : MonoBehaviour
         StartCoroutine(PlayTransition());
     }
 
-    private AudioClip SelectClip(float survivalTime)
+    private AudioClip SelectClip(int centiseconds)
     {
-        if (survivalTime >= GameManager.GameClearTime && _gameClearClip != null)
+        if (centiseconds >= SurvivalRecord.ToCentiseconds(GameManager.GameClearTime) && _gameClearClip != null)
         {
             return _gameClearClip;
         }

@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Users;
@@ -21,8 +22,8 @@ using Random = UnityEngine.Random;
 
 public sealed class EnemyContactTests
 {
-    private const string Score = "V3_LastSurvivalTime";
-    private readonly Dictionary<string, float?> _backup = new Dictionary<string, float?>();
+    private const string Score = "V4_LastSurvivalTime";
+    private readonly Dictionary<string, int?> _backup = new Dictionary<string, int?>();
     private Random.State _random;
     private float _scale, _captureDelta;
     private SimulationMode2D _simulation;
@@ -50,8 +51,8 @@ public sealed class EnemyContactTests
         _reason = Reason.GetValue(null);
         _pending = Pending.GetValue(null);
         _backup.Clear();
-        foreach (string key in new[] { Score, "V3_Rank1", "V3_Rank2", "V3_Rank3", "V3_Rank4", "V3_Rank5" })
-            _backup[key] = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetFloat(key) : (float?)null;
+        foreach (string key in new[] { Score, "V4_Rank1", "V4_Rank2", "V4_Rank3", "V4_Rank4", "V4_Rank5" })
+            _backup[key] = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetInt(key) : (int?)null;
         _input.Setup();
         _inputReady = true;
         _mouse = InputSystem.AddDevice<Mouse>();
@@ -130,7 +131,7 @@ public sealed class EnemyContactTests
             Pending.SetValue(null, _pending);
             foreach (var pair in _backup)
             {
-                if (pair.Value.HasValue) PlayerPrefs.SetFloat(pair.Key, pair.Value.Value);
+                if (pair.Value.HasValue) PlayerPrefs.SetInt(pair.Key, pair.Value.Value);
                 else PlayerPrefs.DeleteKey(pair.Key);
             }
             PlayerPrefs.Save();
@@ -661,13 +662,13 @@ public sealed class EnemyContactTests
         Vector3 start = fish.transform.position;
         Assert.That(((Behaviour)fish.GetComponent("EnemyController")).enabled, Is.False);
         Assert.That(fish.GetComponent<Animator>().speed, Is.Zero);
-        float score = PlayerPrefs.GetFloat(Score, -1);
-        Assert.That(score, Is.GreaterThanOrEqualTo(0f));
+        int score = PlayerPrefs.GetInt(Score, -1);
+        Assert.That(score, Is.GreaterThanOrEqualTo(0));
         // 二度目の処理が通ると保存時間と理由が置き換わる。
         _manager.GetType().GetField("_startTime", SwimTest.Members).SetValue(_manager, Time.time - 90f);
         SwimTest.Call(_manager, "PlayerHit");
         SwimTest.Call(_manager, "EndGameForced");
-        Assert.That(PlayerPrefs.GetFloat(Score), Is.EqualTo(score));
+        Assert.That(PlayerPrefs.GetInt(Score), Is.EqualTo(score));
         Assert.That(Reason.GetValue(null).ToString(), Is.EqualTo("EnemyCollision"));
         float deadline = Time.realtimeSinceStartup + 20;
         while (_loads == 0)
@@ -681,6 +682,38 @@ public sealed class EnemyContactTests
     }
 
     [UnityTest]
+    public IEnumerator Contact_FreezesClockAndSavesTruncatedTime()
+    {
+        yield return Load();
+        var clock = SwimTest.Read<TMP_Text>(_manager, "survivalTimeText");
+        var start = _manager.GetType().GetField("_startTime", SwimTest.Members);
+        start.SetValue(_manager, Time.time - 179.995f);
+        SwimTest.Call(_manager, "Update");
+        Assert.That(clock.text, Does.Contain("179.99"));
+        start.SetValue(_manager, Time.time - 59.999f);
+        SwimTest.Call(_manager, "PlayerHit");
+        Assert.That(clock.text, Does.Contain("59.99"));
+        yield return null;
+        yield return null;
+        Assert.That(PlayerPrefs.GetInt(Score), Is.EqualTo(5999));
+        Assert.That(clock.text, Does.Contain("59.99"));
+        Assert.That(Reason.GetValue(null).ToString(), Is.EqualTo("EnemyCollision"));
+    }
+
+    [UnityTest]
+    public IEnumerator ContactBeforeUpdate_StillAwardsTimeLimit()
+    {
+        yield return Load();
+        _manager.GetType().GetField("_startTime", SwimTest.Members).SetValue(_manager, Time.time - 180f);
+        SwimTest.Call(_manager, "PlayerHit");
+        SwimTest.Call(_manager, "Update");
+        Assert.That(Reason.GetValue(null).ToString(), Is.EqualTo("TimeLimit"));
+        Assert.That(PlayerPrefs.GetInt(Score), Is.EqualTo(18000));
+        yield return null;
+        Assert.That(_loads, Is.EqualTo(1));
+    }
+
+    [UnityTest]
     public IEnumerator TimeLimit_CannotBeReplacedByContact()
     {
         yield return Load();
@@ -688,7 +721,7 @@ public sealed class EnemyContactTests
         SwimTest.Call(_manager, "Update");
         SwimTest.Call(_manager, "PlayerHit");
         Assert.That(Reason.GetValue(null).ToString(), Is.EqualTo("TimeLimit"));
-        Assert.That(PlayerPrefs.GetFloat(Score), Is.EqualTo(180f));
+        Assert.That(PlayerPrefs.GetInt(Score), Is.EqualTo(18000));
         float deadline = Time.realtimeSinceStartup + 20;
         while (_loads == 0)
         {

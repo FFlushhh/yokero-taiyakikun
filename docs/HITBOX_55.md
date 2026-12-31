@@ -87,7 +87,7 @@ Player のルートに16頂点の凸Polygonを1つ置き、頭から胴までを
 
 これらは原画と形状の幾何比較で、Unityの接触余白や描画フィルター、操作の癖、追尾、出現分布を含まない。[#48](https://github.com/FFlushhh/yokero-taiyakikun/issues/48) の再生環境は未導入。実プレイの回避率や生存時間の変化は未測定。旧固定Polygonより非接触率が通常敵で12.8ポイント、巨大敵で16.5ポイント増えた。円案との差は各0.2ポイント程度だが、正面と斜めの接近では円より早く当たる。端で動ける範囲の縮小も含めて実機で確認する。
 
-[記録の版管理 #53](https://github.com/FFlushhh/yokero-taiyakikun/issues/53) に合わせ、旧キーを初版、円案の検証用記録をV2とし、今回は `ScoreKeys` の `V3_LastSurvivalTime` と `V3_Rank1`～`V3_Rank5` を使う。旧版と円案の記録は読み書き・削除しない。秒数、丸め、順位判定、終了演出は従来どおり。#53 の整数記録を導入するときは保存形式を区別する。
+[記録の版管理 #53](https://github.com/FFlushhh/yokero-taiyakikun/issues/53) で、記録を1/100秒単位の整数に変更。現在の保存先は `ScoreKeys` の `V4_LastSurvivalTime` と `V4_Rank1`～`V4_Rank5`。旧キー、円案の検証用の V2、胴体判定を導入した V3 の浮動小数点記録は読み書き・削除しない。判定や難易度の変更時は版番号を1つ上げる。
 
 ## Unityでの回帰確認
 

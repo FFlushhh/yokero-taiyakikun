@@ -81,14 +81,14 @@ public sealed class ResultManager : MonoBehaviour
     [SerializeField] private AudioSource _bgm;
     [SerializeField] private AudioSource _startSound;
 
-    private readonly float[] _ranks = new float[RankingCount];
+    private readonly int[] _ranks = new int[RankingCount];
 
     private PresentationState _state =
         PresentationState.WaitingForEntrance;
 
     private CancellationTokenSource _presentationCts;
 
-    private float _lastTime;
+    private int _lastTime;
     private int _newRankIndex = NoRankIndex;
 
     private bool _isSkipRequested;
@@ -108,9 +108,7 @@ public sealed class ResultManager : MonoBehaviour
     {
         _hasApplicationFocus = Application.isFocused;
 
-        _lastTime = PlayerPrefs.GetFloat(
-            ScoreKeys.LastTime,
-            0f);
+        _lastTime = PlayerPrefs.GetInt(ScoreKeys.LastTime);
 
         UpdateResultBackground();
 
@@ -239,7 +237,7 @@ public sealed class ResultManager : MonoBehaviour
     private void InitializePresentationUI()
     {
         _survivalTimeText.text =
-            $"{_lastTime:F2}秒";
+            $"{SurvivalRecord.Format(_lastTime)}秒";
 
         _rankingText.alpha = 1f;
 
@@ -493,7 +491,7 @@ public sealed class ResultManager : MonoBehaviour
             return;
         }
 
-        bool isGameClear = _lastTime >= _gameClearTime;
+        bool isGameClear = _lastTime >= SurvivalRecord.ToCentiseconds(_gameClearTime);
 
         // 非表示側を先に無効化し、背景の同時表示を防ぐ。
         if (isGameClear)
@@ -512,9 +510,8 @@ public sealed class ResultManager : MonoBehaviour
     {
         for (int i = 0; i < RankingCount; i++)
         {
-            _ranks[i] = PlayerPrefs.GetFloat(
-                $"{ScoreKeys.RankingPrefix}{i + 1}",
-                0f);
+            _ranks[i] = PlayerPrefs.GetInt(
+                $"{ScoreKeys.RankingPrefix}{i + 1}");
         }
     }
 
@@ -547,7 +544,7 @@ public sealed class ResultManager : MonoBehaviour
 
         for (int i = 0; i < RankingCount; i++)
         {
-            PlayerPrefs.SetFloat(
+            PlayerPrefs.SetInt(
                 $"{ScoreKeys.RankingPrefix}{i + 1}",
                 _ranks[i]);
         }
@@ -568,9 +565,11 @@ public sealed class ResultManager : MonoBehaviour
                 builder.Append("<color=#FFD700>");
             }
 
-            builder.Append(
-                $"<mspace=0.72em>{i + 1}</mspace>: " +
-                $"<mspace=0.72em>{_ranks[i],6:F2}</mspace>秒");
+            builder.Append($"<mspace=0.72em>{i + 1}</mspace>: ");
+            if (_ranks[i] == 0)
+                builder.Append("<mspace=0.72em>     ー</mspace>");
+            else
+                builder.Append($"<mspace=0.72em>{SurvivalRecord.Format(_ranks[i]),6}</mspace>秒");
 
             if (isNewRank)
             {

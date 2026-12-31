@@ -66,7 +66,7 @@ using Object = UnityEngine.Object;
 public sealed partial class ResultPresentationPlayModeTests
 {
     private const string SceneName = "ResultScene";
-    private const string SurvivalTimeKey = "V3_LastSurvivalTime";
+    private const string SurvivalTimeKey = "V4_LastSurvivalTime";
 
     private const string PresentingState = "Presenting";
     private const string WaitingState = "WaitingForInputRelease";
@@ -112,8 +112,8 @@ public sealed partial class ResultPresentationPlayModeTests
     private readonly InputTestFixture _inputFixture =
         new InputTestFixture();
 
-    private readonly Dictionary<string, float> _savedValues =
-        new Dictionary<string, float>();
+    private readonly Dictionary<string, int> _savedValues =
+        new Dictionary<string, int>();
 
     private readonly HashSet<string> _missingKeys =
         new HashSet<string>();
@@ -149,7 +149,7 @@ public sealed partial class ResultPresentationPlayModeTests
 
         for (int i = 1; i <= RankingCount; i++)
         {
-            BackupKey($"V3_Rank{i}");
+            BackupKey($"V4_Rank{i}");
         }
 
         // 実際の入力デバイスから分離された入力環境を構成する。
@@ -552,6 +552,10 @@ public sealed partial class ResultPresentationPlayModeTests
 
         yield return WaitForSkippedPresentation();
         yield return WaitForReady();
+        string[] rows = _rankingText.GetParsedText().TrimEnd().Split('\n');
+        Assert.That(rows.Length, Is.EqualTo(RankingCount));
+        for (int i = 0; i < rows.Length; i++)
+            Assert.That(rows[i].Split(':')[1].Trim(), Is.EqualTo("ー"));
 
         AssertInputUnlocked();
     }
@@ -1302,6 +1306,7 @@ public sealed partial class ResultPresentationPlayModeTests
         yield return WaitForReady();
 
         AssertRankingLayout(NoRankIndex);
+        Assert.That(_rankingText.GetParsedText().TrimEnd(), Does.EndWith("ー"));
         Assert.That(_survivalTimeText.text, Is.EqualTo("0.00秒"));
     }
 
@@ -1357,6 +1362,14 @@ public sealed partial class ResultPresentationPlayModeTests
             }
 
             Assert.That(colonIndex, Is.GreaterThanOrEqualTo(0));
+            if (info.characterInfo[line.lastVisibleCharacterIndex].character == 'ー')
+            {
+                Assert.That(decimalIndex, Is.EqualTo(-1));
+                Assert.That(unitIndex, Is.EqualTo(-1));
+                Assert.That(info.characterInfo[colonIndex].origin,
+                    Is.EqualTo(referenceColon).Within(columnTolerance));
+                continue;
+            }
             Assert.That(decimalIndex, Is.GreaterThan(colonIndex));
             Assert.That(unitIndex, Is.GreaterThan(decimalIndex));
 
@@ -1432,15 +1445,15 @@ public sealed partial class ResultPresentationPlayModeTests
             ranking.Length,
             Is.EqualTo(RankingCount));
 
-        PlayerPrefs.SetFloat(
+        PlayerPrefs.SetInt(
             SurvivalTimeKey,
-            survivalTime);
+            Mathf.RoundToInt(survivalTime * 100));
 
         for (int i = 0; i < RankingCount; i++)
         {
-            PlayerPrefs.SetFloat(
-                $"V3_Rank{i + 1}",
-                ranking[i]);
+            PlayerPrefs.SetInt(
+                $"V4_Rank{i + 1}",
+                Mathf.RoundToInt(ranking[i] * 100));
         }
 
         PlayerPrefs.Save();
@@ -1970,15 +1983,15 @@ public sealed partial class ResultPresentationPlayModeTests
 
         for (int i = 0; i < RankingCount; i++)
         {
-            string key = $"V3_Rank{i + 1}";
+            string key = $"V4_Rank{i + 1}";
 
             Assert.That(
                 PlayerPrefs.HasKey(key),
                 Is.True);
 
             Assert.That(
-                PlayerPrefs.GetFloat(key),
-                Is.EqualTo(expectedRanking[i]),
+                PlayerPrefs.GetInt(key),
+                Is.EqualTo(Mathf.RoundToInt(expectedRanking[i] * 100)),
                 $"{i + 1}位の記録が不正です。");
         }
     }
@@ -2033,7 +2046,7 @@ public sealed partial class ResultPresentationPlayModeTests
         if (PlayerPrefs.HasKey(key))
         {
             _savedValues[key] =
-                PlayerPrefs.GetFloat(key);
+                PlayerPrefs.GetInt(key);
         }
         else
         {
@@ -2043,10 +2056,10 @@ public sealed partial class ResultPresentationPlayModeTests
 
     private void RestorePlayerPrefs()
     {
-        foreach (KeyValuePair<string, float> entry
+        foreach (KeyValuePair<string, int> entry
                  in _savedValues)
         {
-            PlayerPrefs.SetFloat(
+            PlayerPrefs.SetInt(
                 entry.Key,
                 entry.Value);
         }

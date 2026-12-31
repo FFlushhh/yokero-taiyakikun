@@ -27,8 +27,8 @@ public sealed class BubbleTransitionPlayModeTests
 
     private readonly InputTestFixture _input = new InputTestFixture();
     private readonly string[] _keys =
-        { "V3_LastSurvivalTime", "V3_Rank1", "V3_Rank2", "V3_Rank3", "V3_Rank4", "V3_Rank5" };
-    private readonly float?[] _before = new float?[6];
+        { "V4_LastSurvivalTime", "V4_Rank1", "V4_Rank2", "V4_Rank3", "V4_Rank4", "V4_Rank5" };
+    private readonly int?[] _before = new int?[6];
     private Mouse _mouse;
     private float _scale;
     private Type _type;
@@ -57,7 +57,7 @@ public sealed class BubbleTransitionPlayModeTests
         for (int i = 0; i < _keys.Length; i++)
         {
             _before[i] = PlayerPrefs.HasKey(_keys[i]) ?
-                (float?)PlayerPrefs.GetFloat(_keys[i]) : null;
+                (int?)PlayerPrefs.GetInt(_keys[i]) : null;
         }
 
         _input.Setup();
@@ -160,7 +160,7 @@ public sealed class BubbleTransitionPlayModeTests
             {
                 if (_before[i].HasValue)
                 {
-                    PlayerPrefs.SetFloat(_keys[i], _before[i].Value);
+                    PlayerPrefs.SetInt(_keys[i], _before[i].Value);
                 }
                 else
                 {
@@ -382,10 +382,10 @@ public sealed class BubbleTransitionPlayModeTests
     [UnityTest]
     public IEnumerator Return_ReusesOverlayAndRejectsDuplicateRequests()
     {
-        PlayerPrefs.SetFloat("V3_LastSurvivalTime", 70f);
+        PlayerPrefs.SetInt("V4_LastSurvivalTime", 7000);
         for (int i = 1; i <= 5; i++)
         {
-            PlayerPrefs.SetFloat($"V3_Rank{i}", 0f);
+            PlayerPrefs.SetInt($"V4_Rank{i}", 0);
         }
 
         yield return SceneManager.LoadSceneAsync("ResultScene");
@@ -565,7 +565,7 @@ public sealed class BubbleTransitionPlayModeTests
             yield return null;
             Assert.That(transition == null, Is.True);
             AssertPopBlocked(false);
-            Assert.That(PlayerPrefs.GetFloat("V3_Rank1"), Is.EqualTo(70f));
+            Assert.That(PlayerPrefs.GetInt("V4_Rank1"), Is.EqualTo(7000));
             yield return WaitFor(() => !source.isLoaded, "復帰後もリザルトが残っています。");
             Assert.That(displayCameraPresentThroughout, Is.True,
                 "演出中にDisplay 1へ描画可能なカメラが存在しないフレームがあります。");
@@ -581,10 +581,10 @@ public sealed class BubbleTransitionPlayModeTests
     [UnityTest]
     public IEnumerator Return_DestroyedOverlay_CompletesSceneSwapAndRestoresPriority()
     {
-        PlayerPrefs.SetFloat("V3_LastSurvivalTime", 70f);
+        PlayerPrefs.SetInt("V4_LastSurvivalTime", 7000);
         for (int i = 1; i <= 5; i++)
         {
-            PlayerPrefs.SetFloat($"V3_Rank{i}", 0f);
+            PlayerPrefs.SetInt($"V4_Rank{i}", 0);
         }
 
         yield return SceneManager.LoadSceneAsync("ResultScene");
