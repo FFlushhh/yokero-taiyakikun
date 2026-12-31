@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem; // Mouse.current を使う
 using System.Collections;
+using System.Threading.Tasks;
 
 /// <summary>
 /// MainScene の基礎管理クラス（変更版）
@@ -43,6 +44,7 @@ public class GameManager : MonoBehaviour
     [Header("Game Over Transition")]
     [SerializeField] private GameOverTransition _gameOverTransition;
 
+    private System.Func<int, Task> _sendScoreAsync = UnityroomRanking.SendAsync;
     private float _startTime;
     private bool _gameOver = false;
     public bool GameOver => _gameOver;
@@ -386,9 +388,7 @@ public class GameManager : MonoBehaviour
 
         _gameOver = true;
         _hitPending = false;
-        GameOverReasonContext.SetReason(GameOverReason.EnemyCollision);
-        PlayerPrefs.SetInt(ScoreKeys.LastTime, score);
-        PlayerPrefs.Save();
+        SaveResult(GameOverReason.EnemyCollision, score);
 
         // ゲームBGMを停止する。
         if (_bgm != null)
@@ -422,15 +422,33 @@ public class GameManager : MonoBehaviour
         _gameOver = true;
         HideStartSignal();
 
-        // 制限時間によるゲーム終了を記録する。
-        GameOverReasonContext.SetReason(
-            GameOverReason.TimeLimit);
-
-        PlayerPrefs.SetInt(ScoreKeys.LastTime, TimeLimit);
-        PlayerPrefs.Save();
+        SaveResult(GameOverReason.TimeLimit, TimeLimit);
 
         if (_bgm != null) _bgm.Stop();
 
         SceneManager.LoadScene("ResultScene");
+    }
+
+    private void SaveResult(GameOverReason reason, int score)
+    {
+        GameOverReasonContext.SetReason(reason);
+        PlayerPrefs.SetInt(ScoreKeys.LastTime, score);
+        PlayerPrefs.Save();
+
+        // 記録を確定したプレイだけを送信し、シーン遷移は通信完了を待たない。
+        if (_gameStarted && debugStartTime == 0f)
+            _ = SubmitScoreAsync(score);
+    }
+
+    private async Task SubmitScoreAsync(int score)
+    {
+        try
+        {
+            await _sendScoreAsync(score);
+        }
+        catch (System.Exception error)
+        {
+            Debug.LogWarning($"unityroomへのスコア送信に失敗しました（{error.GetType().Name}）。");
+        }
     }
 }

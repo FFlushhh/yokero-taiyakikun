@@ -2,6 +2,7 @@
     "name": "Yokero.GameOverReason.EditModeTests",
     "rootNamespace": "",
     "references": [
+        "Unityroom.Client",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
