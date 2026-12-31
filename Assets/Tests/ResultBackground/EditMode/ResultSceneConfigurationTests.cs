@@ -474,7 +474,7 @@ public sealed class ResultSceneConfigurationTests
     }
 
     [Test]
-    public void ResultColumns_AlignHeadingsAndValuesWithOriginalButtons()
+    public void ResultColumns_AlignHeadingsAndValuesWithButtons()
     {
         var record = (TMP_Text)GetField("_survivalTimeText");
         var ranking = (TMP_Text)GetField("_rankingText");
@@ -492,6 +492,7 @@ public sealed class ResultSceneConfigurationTests
         Vector2 retryCenter = Center((RectTransform)retry.transform);
         Vector2 titleCenter = Center((RectTransform)title.transform);
 
+        Assert.That(left.x, Is.EqualTo(-right.x).Within(0.01f));
         Assert.That(Center(record.rectTransform).x, Is.EqualTo(left.x).Within(0.01f));
         Assert.That(retryCenter.x, Is.EqualTo(left.x).Within(0.01f));
         Assert.That(titleCenter.x, Is.EqualTo(right.x).Within(0.01f));
@@ -503,13 +504,16 @@ public sealed class ResultSceneConfigurationTests
         Assert.That(Center(ranking.rectTransform).x, Is.EqualTo(titleCenter.x).Within(0.01f));
         Assert.That(record.verticalAlignment, Is.EqualTo(VerticalAlignmentOptions.Middle));
         Assert.That(ranking.verticalAlignment, Is.EqualTo(VerticalAlignmentOptions.Middle));
-        Assert.That(Center(record.rectTransform).y,
-            Is.EqualTo(Center(ranking.rectTransform).y).Within(0.01f));
+        Vector2 scores = Center(ranking.rectTransform);
+        Assert.That(Center(record.rectTransform).y, Is.EqualTo(scores.y).Within(0.01f));
+        // 見出しとボタンの中間に数値を置き、上下の余白を揃える。
+        Assert.That(scores.y, Is.EqualTo((right.y + titleCenter.y) / 2f).Within(15f));
+        Assert.That(right.y, Is.EqualTo(-titleCenter.y).Within(10f));
     }
 
-    [TestCase("_retryButton", -425f)]
-    [TestCase("_backToTitleButton", 435f)]
-    public void ResultButtons_KeepOriginalLayout(string fieldName, float x)
+    [TestCase("_retryButton", -312f)]
+    [TestCase("_backToTitleButton", 312f)]
+    public void ResultButtons_MoveInwardKeepingHeightAndSize(string fieldName, float x)
     {
         var button = (Button)GetField(fieldName);
         var rect = (RectTransform)button.transform;
