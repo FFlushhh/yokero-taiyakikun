@@ -1200,6 +1200,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d33be58975b7d4cf395e1c847f0f783e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SeamlessBackgroundScroller
+  _gameManager: {fileID: 910940049}
   _scrollSpeed: 0.5
   _firstTile: {fileID: 730506962}
   _secondTile: {fileID: 808811516}
@@ -1443,6 +1444,7 @@ MonoBehaviour:
   startFlashDuration: 0.5
   forcedEndTime: 180
   debugStartTime: 0
+  _maxBackgroundSpeedMultiplier: 1.8
   _gameOverTransition: {fileID: 910940052}
 --- !u!4 &910940050
 Transform:
@@ -1826,6 +1828,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d33be58975b7d4cf395e1c847f0f783e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SeamlessBackgroundScroller
+  _gameManager: {fileID: 910940049}
   _scrollSpeed: 0.5
   _firstTile: {fileID: 1051611997}
   _secondTile: {fileID: 586753174}
@@ -2221,6 +2224,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d33be58975b7d4cf395e1c847f0f783e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SeamlessBackgroundScroller
+  _gameManager: {fileID: 910940049}
   _scrollSpeed: 1
   _firstTile: {fileID: 1593299416}
   _secondTile: {fileID: 429209572}

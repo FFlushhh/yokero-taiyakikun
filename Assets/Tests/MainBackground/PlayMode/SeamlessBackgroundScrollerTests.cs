@@ -10,6 +10,8 @@
  * また、不正な設定による初期化失敗が適切に処理されることを
  * 保証し、背景の欠落やループ処理の不具合を防止する。
  *
+ * 難易度連動時の開始・停止・途中開始、距離と描画順、定常割当も調べる。
+ *
  * 【主なテスト内容】
  * - 各画面比率における初期化
  * - カメラ描画範囲不足の検出
@@ -590,6 +592,170 @@ public sealed class SeamlessBackgroundScrollerTests
     // ----------------------------------------
     // 補助メソッド
     // ----------------------------------------
+
+    // 非アクティブの子に置き、実シーン遷移・入力・音声を起動せず時刻を制御する。
+    private Component ConfigureProgress(float multiplier, float debugTime = 0f)
+    {
+        var owner = new GameObject("Test Progress");
+        owner.SetActive(false);
+        owner.transform.SetParent(_root.transform, false);
+        Component manager = owner.AddComponent(BackgroundTestUtility.GetComponentType("GameManager"));
+        BackgroundTestUtility.SetField(manager, "_maxBackgroundSpeedMultiplier", multiplier);
+        BackgroundTestUtility.SetField(manager, "debugStartTime", debugTime);
+        BackgroundTestUtility.SetField(_scroller, "_gameManager", manager);
+        InitializeSuccessfully();
+        return manager;
+    }
+
+    private void AssertDistance(double distance)
+    {
+        double width = GetActualTileWidth();
+        Assert.That(_root.transform.position.x,
+            Is.EqualTo(_initialPosition.x - distance % width).Within(Tolerance));
+        AssertMaterialOrder((long)Math.Floor(distance / width) % 2 != 0);
+        AssertUnchangedVerticalPosition();
+        AssertCameraCoverage();
+    }
+
+    [TestCase(0.5f, 1.3f)]
+    [TestCase(1f, 1.3f)]
+    [TestCase(0.5f, 1.8f)]
+    [TestCase(1f, 1.8f)]
+    [TestCase(1f, 1.01f)]
+    [TestCase(1f, 2.25f)]
+    [TestCase(1f, 1.5f)]
+    [TestCase(1f, 1f)]
+    [TestCase(0f, 1.3f)]
+    public void Progress_PreservesIntroAndSkipsLoops(float speed, float multiplier)
+    {
+        SetScrollSpeed(speed);
+        Component manager = ConfigureProgress(multiplier);
+        AdvanceToElapsed(3d);
+        AssertDistance(3d * speed);
+        BackgroundTestUtility.SetField(manager, "_gameStarted", true);
+        float[] times = { 0f, 30f, 45f, 60f, 60f, 180f };
+        double[] areas = { 0d, 4.5d, 11.625d, 24d, 24d, 144d };
+        for (int i = 0; i < times.Length; i++)
+        {
+            BackgroundTestUtility.SetField(manager, "_startTime", Time.time - times[i]);
+            AdvanceToElapsed(3d + times[i]);
+            AssertDistance(speed * (3d + times[i] + (multiplier - 1d) * areas[i]));
+        }
+    }
+
+    // 難易度曲線の各区間は直線なので、両端の平均から1秒の移動距離を求める。
+    // 本体の積分処理を使わず、途中開始時の位置飛びと境界前後の加速を検出する。
+    [TestCase(0f, 0.005d)]
+    [TestCase(29f, 0.295d)]
+    [TestCase(30f, 0.311666666667d)]
+    [TestCase(45f, 0.661666666667d)]
+    [TestCase(59f, 0.988333333333d)]
+    [TestCase(60f, 1d)]
+    [TestCase(90f, 1d)]
+    public void Progress_DebugStartMovesByExpectedFirstSecond(
+        float start, double averageDifficulty)
+    {
+        const float multiplier = 1.8f;
+        Component manager = ConfigureProgress(multiplier, start);
+        AdvanceToElapsed(2d);
+        AssertDistance(2d);
+
+        BackgroundTestUtility.SetField(manager, "_gameStarted", true);
+        BackgroundTestUtility.SetField(manager, "_startTime", Time.time - start);
+        AdvanceToElapsed(2d);
+        AssertDistance(2d);
+
+        BackgroundTestUtility.SetField(manager, "_startTime", Time.time - (start + 1f));
+        AdvanceToElapsed(3d);
+        AssertDistance(3d + (multiplier - 1d) * averageDifficulty);
+    }
+
+    [TestCase(1f, 45f, 11.625d)]
+    [TestCase(1.3f, 45f, 11.625d)]
+    [TestCase(1.8f, 45f, 11.625d)]
+    [TestCase(1.8f, 90f, 54d)]
+    public void GameOver_FreezesUntilReinitialized(float multiplier, float hitTime, double area)
+    {
+        Component manager = ConfigureProgress(multiplier);
+        BackgroundTestUtility.SetField(manager, "_gameStarted", true);
+        BackgroundTestUtility.SetField(manager, "_startTime", Time.time - hitTime);
+        AdvanceToElapsed(hitTime);
+        double distance = hitTime + (multiplier - 1d) * area;
+        AssertDistance(distance);
+
+        BackgroundTestUtility.SetField(manager, "_gameOver", true);
+        AdvanceToElapsed(hitTime + 1d);
+        AssertDistance(distance);
+        UnityEngine.Object.DestroyImmediate(manager.gameObject);
+        AdvanceToElapsed(hitTime + 1d + GetActualTileWidth());
+        AssertDistance(distance);
+
+        // 同じタイルを再利用するため、初期化が読み取る配置をシーン開始時に戻す。
+        _root.transform.position = _initialPosition;
+        _tiles[0].sharedMaterial = _materialA;
+        _tiles[1].sharedMaterial = _materialB;
+        _tiles[2].sharedMaterial = _materialA;
+        ConfigureProgress(multiplier);
+        AdvanceToElapsed(1d);
+        AssertDistance(1d);
+
+        // 再開後の最初のループでも画像の並びが切り替わることを確認する。
+        double afterLoop = GetActualTileWidth() + 1d;
+        AdvanceToElapsed(afterLoop);
+        AssertDistance(afterLoop);
+    }
+
+    [Test]
+    public void Progress_DebugStartKeepsRateWhenManagerIsLost()
+    {
+        Component manager = ConfigureProgress(1.3f, 30f);
+        BackgroundTestUtility.SetField(manager, "_gameStarted", true);
+        BackgroundTestUtility.SetField(manager, "_startTime", Time.time - 30f);
+        AdvanceToElapsed(2d);
+        AssertDistance(2d);
+        BackgroundTestUtility.SetField(manager, "_startTime", Time.time - 45f);
+        AdvanceToElapsed(17d);
+        double atLoss = 17d + 0.3d * (11.625d - 4.5d);
+        AssertDistance(atLoss);
+        UnityEngine.Object.DestroyImmediate(manager.gameObject);
+        AdvanceToElapsed(19d);
+        AdvanceToElapsed(19d);
+        AssertDistance(atLoss + 2d * 1.195d);
+    }
+
+    [TestCase(float.NaN)]
+    [TestCase(float.PositiveInfinity)]
+    [TestCase(float.NegativeInfinity)]
+    [TestCase(0.99f)]
+    [TestCase(0f)]
+    [TestCase(-1f)]
+    public void Progress_InvalidMultiplierUsesBaseSpeed(float multiplier)
+    {
+        Component manager = ConfigureProgress(multiplier);
+        BackgroundTestUtility.SetField(manager, "_gameStarted", true);
+        BackgroundTestUtility.SetField(manager, "_startTime", Time.time - 60f);
+        AdvanceToElapsed(60d);
+        AssertDistance(60d);
+    }
+
+#if UNITY_EDITOR
+    [TestCase(1.3f)]
+    [TestCase(1.8f)]
+    public void Progress_SteadyUpdatesDoNotAllocate(float multiplier)
+    {
+        Component manager = ConfigureProgress(multiplier);
+        BackgroundTestUtility.SetField(manager, "_gameStarted", true);
+        BackgroundTestUtility.SetField(manager, "_startTime", Time.time - 45f);
+        var update = (Action)_scroller.GetType().GetMethod("Update",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .CreateDelegate(typeof(Action), _scroller);
+        for (int i = 0; i < 32; i++) update();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1024; i++) update();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.That(allocated, Is.Zero);
+    }
+#endif
 
     private void InitializeSuccessfully()
     {

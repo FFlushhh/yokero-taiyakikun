@@ -63,21 +63,7 @@ public class EnemySpawner : MonoBehaviour
         _largeEnemyTimer += delta;
         _spawnTimer += delta;
 
-        // ...（以下は既存の実装のまま）...
-        // 難易度係数（0..1）
-        float difficultyFactor;
-        if (_timer <= 30f)
-        {
-            difficultyFactor = 0.3f * (_timer / 30f);
-        }
-        else if (_timer <= 60f)
-        {
-            difficultyFactor = 0.3f + 0.7f * ((_timer - 30f) / 30f);
-        }
-        else
-        {
-            difficultyFactor = 1.0f;
-        }
+        float difficultyFactor = GameDifficulty.Evaluate(_timer);
 
         // 通常敵生成：非線形な補間を使用（元ロジック維持）
         float spawnInterval = Mathf.Lerp(maxSpawnInterval, minSpawnInterval,
@@ -181,5 +167,34 @@ public class EnemySpawner : MonoBehaviour
             ec.InitializeSettings(largeBaseSpeed, 0f, 0f, 0f, player, toPlayer);
             ec.BeginEntry(_mainCamera, true, _phases.Next(8));
         }
+    }
+}
+
+/// <summary>通常敵の生成と背景の加速に共通の難易度曲線。</summary>
+internal static class GameDifficulty
+{
+    private const float Phase = 30f;
+    private const float FirstPeak = 0.3f;
+
+    internal static float Evaluate(float seconds)
+    {
+        if (seconds <= Phase)
+            return FirstPeak * (seconds / Phase);
+        if (seconds <= 2f * Phase)
+            return FirstPeak + (1f - FirstPeak) * ((seconds - Phase) / Phase);
+        return 1f;
+    }
+
+    // 区間ごとの台形面積。フレーム落ちで境界をまたいでも累積距離を保つ。
+    internal static double Integral(double seconds)
+    {
+        if (seconds <= 0d) return 0d;
+        if (seconds <= Phase)
+            return FirstPeak * seconds * seconds / (2d * Phase);
+
+        double firstArea = FirstPeak * (double)Phase / 2d;
+        double span = System.Math.Min(seconds - Phase, Phase);
+        double secondArea = span * (FirstPeak + (1d - FirstPeak) * span / (2d * Phase));
+        return firstArea + secondArea + System.Math.Max(0d, seconds - 2d * Phase);
     }
 }
