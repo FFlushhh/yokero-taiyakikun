@@ -11,6 +11,8 @@
  * 必要なScene設定およびコンポーネントの参照関係を検証する。
  * また、背景の配置や画面比率の変化による描画不良を防止する。
  *
+ * 難易度曲線、加速距離、3層共通の倍率と参照も検証する。
+ *
  * 【主なテスト内容】
  * - カメラの設定
  * - 遠景・中景・前景の3レイヤー構成
@@ -426,6 +428,63 @@ public sealed class MainBackgroundSceneConfigurationTests
         Assert.That(
             property.floatValue,
             Is.EqualTo(expectedSpeed).Within(Tolerance));
+    }
+
+    [Test]
+    public void Backgrounds_ShareMainGameManagerAndValidSpeedMultiplier()
+    {
+        Type type = Type.GetType("GameManager, Assembly-CSharp");
+        Component manager = FindComponents<Component>()
+            .Single(item => item != null && item.GetType() == type);
+        foreach (string layer in new[] { "QuadBackground", "QuadMidground", "QuadForeground" })
+        {
+            var serialized = new SerializedObject(FindLayer(layer).GetComponent(_scrollerType));
+            Assert.That(serialized.FindProperty("_gameManager").objectReferenceValue,
+                Is.SameAs(manager), layer);
+        }
+
+        var settings = new SerializedObject(manager);
+        // 調整値は固定せず、Inspectorの制約と実行時の読み出し値を検証する。
+        SerializedProperty property = settings.FindProperty("_maxBackgroundSpeedMultiplier");
+        Assert.That(property, Is.Not.Null);
+        Assert.That(property.propertyType, Is.EqualTo(SerializedPropertyType.Float));
+        float multiplier = property.floatValue;
+        Assert.That(float.IsNaN(multiplier), Is.False);
+        Assert.That(float.IsInfinity(multiplier), Is.False);
+        Assert.That(multiplier, Is.GreaterThanOrEqualTo(1f));
+
+        var getter = type.GetProperty("MaxBackgroundSpeedMultiplier",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Assert.That(getter, Is.Not.Null);
+        Assert.That(getter.GetValue(manager), Is.EqualTo(multiplier));
+    }
+
+    [TestCase(0, 0, 0)]
+    [TestCase(15, 0.15, 1.125)]
+    [TestCase(30, 0.3, 4.5)]
+    [TestCase(45, 0.65, 11.625)]
+    [TestCase(46, 0.673333333, 12.286666667)]
+    [TestCase(60, 1, 24)]
+    [TestCase(180, 1, 144)]
+    public void Difficulty_HasExpectedValueAndArea(double time, double value, double area)
+    {
+        Type curve = _scrollerType.Assembly.GetType("GameDifficulty", true);
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+        var evaluate = (Func<float, float>)curve.GetMethod("Evaluate", flags)
+            .CreateDelegate(typeof(Func<float, float>));
+        var integral = (Func<double, double>)curve.GetMethod("Integral", flags)
+            .CreateDelegate(typeof(Func<double, double>));
+
+        Assert.That(evaluate((float)time), Is.EqualTo(value).Within(0.000001));
+        Assert.That(integral(time), Is.EqualTo(area).Within(0.000001));
+        // 分岐の左右でも距離が連続し、傾きが難易度に一致すること。
+        if (time <= 0d) return;
+        const double h = 0.001d;
+        Assert.That((integral(time) - integral(time - h)) / h,
+            Is.EqualTo(value).Within(0.00002));
+        Assert.That((integral(time + h) - integral(time)) / h,
+            Is.EqualTo(value).Within(0.00002));
     }
 
     [Test]
