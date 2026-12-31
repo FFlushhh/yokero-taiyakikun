@@ -183,6 +183,8 @@ public sealed class EnemyContactTests
     {
         Time.captureDeltaTime = 1f / fps;
         yield return SceneManager.LoadSceneAsync("MainScene", LoadSceneMode.Single);
+        // Scene に保存されたプレビュー文字列は GameManager.Start が最初の描画前に消す。
+        yield return null;
         var scripts = Object.FindObjectsByType<MonoBehaviour>();
         _manager = scripts.Single(x => x.GetType().Name == "GameManager");
         _control = scripts.Single(x => x.GetType().Name == "PlayerController");
