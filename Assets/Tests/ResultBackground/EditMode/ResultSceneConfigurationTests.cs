@@ -506,18 +506,42 @@ public sealed class ResultSceneConfigurationTests
         Assert.That(ranking.verticalAlignment, Is.EqualTo(VerticalAlignmentOptions.Middle));
         Vector2 scores = Center(ranking.rectTransform);
         Assert.That(Center(record.rectTransform).y, Is.EqualTo(scores.y).Within(0.01f));
-        // 見出しとボタンの中間に数値を置き、上下の余白を揃える。
-        Assert.That(scores.y, Is.EqualTo((right.y + titleCenter.y) / 2f).Within(15f));
-        Assert.That(right.y, Is.EqualTo(-titleCenter.y).Within(10f));
     }
 
-    [TestCase("_retryButton", -312f)]
-    [TestCase("_backToTitleButton", 312f)]
-    public void ResultButtons_MoveInwardKeepingHeightAndSize(string fieldName, float x)
+    [Test]
+    public void ResultLayout_UsesEqualColumnGapsAndBalancedVerticalGaps()
+    {
+        var canvas = FindUniqueObject("Canvas").GetComponent<RectTransform>();
+        Rect Bounds(string name)
+        {
+            var rect = FindUniqueObject(name).GetComponent<RectTransform>();
+            Vector2 min = canvas.InverseTransformPoint(rect.TransformPoint(rect.rect.min));
+            Vector2 max = canvas.InverseTransformPoint(rect.TransformPoint(rect.rect.max));
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        // ボタンの幅を除いた残りを左端・列間・右端に三等分する。
+        Rect retry = Bounds("RetryButton");
+        Rect title = Bounds("BackToTitleButton");
+        float gap = title.xMin - retry.xMax;
+        Assert.That(retry.xMin - canvas.rect.xMin, Is.EqualTo(gap).Within(0.01f));
+        Assert.That(canvas.rect.xMax - title.xMax, Is.EqualTo(gap).Within(0.01f));
+
+        Rect heading = Bounds("RankingLabel");
+        Rect scores = Bounds("RankingText");
+        Assert.That(canvas.rect.yMax - heading.yMax,
+            Is.EqualTo(title.yMin - canvas.rect.yMin).Within(0.01f));
+        Assert.That(heading.yMin - scores.yMax,
+            Is.EqualTo(scores.yMin - title.yMax).Within(0.01f));
+    }
+
+    [TestCase("_retryButton")]
+    [TestCase("_backToTitleButton")]
+    public void ResultButtons_KeepHeightAndSize(string fieldName)
     {
         var button = (Button)GetField(fieldName);
         var rect = (RectTransform)button.transform;
-        Assert.That(rect.anchoredPosition, Is.EqualTo(new Vector2(x, -300f)));
+        Assert.That(rect.anchoredPosition.y, Is.EqualTo(-300f));
         Assert.That(rect.sizeDelta, Is.EqualTo(new Vector2(160f, 30f)));
         Assert.That(rect.localScale, Is.EqualTo(new Vector3(3f, 3f, 1f)));
         Assert.That(button.image.preserveAspect, Is.False);
