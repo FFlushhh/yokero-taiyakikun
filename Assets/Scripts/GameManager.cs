@@ -259,6 +259,14 @@ public class GameManager : MonoBehaviour
         }
 
         _readySince = null;
+        BeginGameplay();
+    }
+
+    private void BeginGameplay()
+    {
+        // 終了処理と重なっても、計時・開始音・操作を再開しない。
+        if (_gameStarted || IsEnding) return;
+
         _gameStarted = true;
         _startTime = Time.time - debugStartTime;
         if (_startSE != null)
