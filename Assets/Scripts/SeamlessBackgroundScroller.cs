@@ -13,6 +13,12 @@ public sealed class SeamlessBackgroundScroller : MonoBehaviour
     private const float PositionTolerance = 0.001f;
 
     [Header("Scroll Settings")]
+    [SerializeField] private GameManager _gameManager;
+    private double _gain;
+    private double _initialArea;
+    private double _extraTime;
+    private double _lastElapsed;
+    private double _lastBoost;
     [Tooltip("1秒あたりのスクロール距離（ワールド単位）")]
     [SerializeField, Min(0f)]
     private float _scrollSpeed = 0.5f;
@@ -30,6 +36,7 @@ public sealed class SeamlessBackgroundScroller : MonoBehaviour
     private Material _materialB;
 
     private bool _isMaterialOrderSwapped;
+    private bool _stoppedByGameOver;
 
     private void Start()
     {
@@ -41,13 +48,36 @@ public sealed class SeamlessBackgroundScroller : MonoBehaviour
 
     private void Update()
     {
-        if (_scrollSpeed <= 0f)
+        // 終了演出中に管理元が破棄されても、最後に描画した位置と並びを保つ。
+        if (_stoppedByGameOver || _scrollSpeed <= 0f)
         {
             return;
         }
 
+        if (_gameManager && _gameManager.GameOver)
+        {
+            _stoppedByGameOver = true;
+            return;
+        }
+
         double elapsedTime = Time.timeAsDouble - _startTime;
-        double totalDistance = elapsedTime * _scrollSpeed;
+        // 等速分と加速分を分け、開始前に流れた背景の位置を維持する。
+        if (_gain > 0d)
+        {
+            if (_gameManager && _gameManager.GameStarted)
+            {
+                float seconds = _gameManager.ElapsedGameTime;
+                _extraTime = _gain * (GameDifficulty.Integral(seconds) - _initialArea);
+                _lastBoost = _gain * GameDifficulty.Evaluate(seconds);
+            }
+            else
+            {
+                // プレイ中に参照を失った場合は、直前の速さで流し続ける。
+                _extraTime += (elapsedTime - _lastElapsed) * _lastBoost;
+            }
+            _lastElapsed = elapsedTime;
+        }
+        double totalDistance = (elapsedTime + _extraTime) * _scrollSpeed;
 
         // 1タイル分の移動距離を周期として座標を更新する
         double loopIndex = Math.Floor(totalDistance / _tileWidth);
@@ -120,7 +150,16 @@ public sealed class SeamlessBackgroundScroller : MonoBehaviour
         }
 
         _initialPosition = transform.position;
+        _stoppedByGameOver = false;
         _startTime = Time.timeAsDouble;
+        _extraTime = _lastBoost = _lastElapsed = 0d;
+        float multiplier = _gameManager ? _gameManager.MaxBackgroundSpeedMultiplier : 1f;
+        _gain = multiplier > 1f && !float.IsInfinity(multiplier) ? multiplier - 1d : 0d;
+        // デバッグ開始や途中からの初期化では、それ以前の加速距離を除外する。
+        _initialArea = _gameManager
+            ? GameDifficulty.Integral(_gameManager.GameStarted
+                ? _gameManager.ElapsedGameTime : _gameManager.debugStartTime)
+            : 0d;
 
         ApplyMaterialOrder(false);
 

@@ -8,7 +8,7 @@ using System.Collections;
 /// MainScene の基礎管理クラス（変更版）
 /// - プレゲームシーケンス（プレイヤー登場 → マウスワープ → READY/START 表示）を追加
 /// - ゲーム開始は GameStarted = true を起点にする
-/// - 背景スクロールは開始時に StartScroll() を呼ぶ
+/// - 背景の加速はゲーム開始後の経過時間に合わせる
 /// </summary>
 public class GameManager : MonoBehaviour
 {
@@ -31,6 +31,11 @@ public class GameManager : MonoBehaviour
     public float forcedEndTime = 180f; // 3分で強制終了
     public float debugStartTime = 0f;   // デバッグ用：経過時間の初値
     
+    [Tooltip("背景3層共通の最大速度倍率。比較用に再生前に設定し、1で等速。")]
+    [SerializeField, Min(1f)] private float _maxBackgroundSpeedMultiplier = 1f;
+
+    internal float MaxBackgroundSpeedMultiplier => _maxBackgroundSpeedMultiplier;
+
     [Header("Game Over Transition")]
     [SerializeField] private GameOverTransition _gameOverTransition;
 
