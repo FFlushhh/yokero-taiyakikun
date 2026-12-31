@@ -79,7 +79,6 @@ public sealed class ResultManager : MonoBehaviour
 
     [Header("Audio Sources")]
     [SerializeField] private AudioSource _bgm;
-    [SerializeField] private AudioSource _startSound;
 
     private readonly float[] _ranks = new float[RankingCount];
 
@@ -660,13 +659,6 @@ public sealed class ResultManager : MonoBehaviour
         if (!_diveTransition.TryPlayToMainScene(_bgm))
         {
             RestoreInputAfterTransitionFailure();
-            return;
-        }
-
-        if (_startSound != null &&
-            _startSound.clip != null)
-        {
-            _startSound.Play();
         }
     }
 

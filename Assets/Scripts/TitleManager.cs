@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// TitleScene の管理クラス
 /// - BGM の再生
-/// - スタート時の効果音再生 → メインシーンへ遷移
+/// - スタート時のダイブ演出とメインシーンへの遷移を依頼
 /// - アプリ終了（ビルド時のみ有効）
 /// </summary>
 [DefaultExecutionOrder(-31000)]
@@ -16,7 +16,6 @@ public class TitleManager : MonoBehaviour
 
     [Header("Audio Source")]
     [SerializeField] private AudioSource _bgm;
-    [SerializeField] private AudioSource _startSound;
 
     [Header("Additive title display")]
     [SerializeField] private Camera _displayCamera;
@@ -117,17 +116,7 @@ public class TitleManager : MonoBehaviour
             return;
         }
 
-        // 共通トランジションの開始に成功した場合のみSEを再生する。
-        if (!_diveTransition.TryPlayToMainScene(_bgm))
-        {
-            return;
-        }
-
-        // 既存のボタン操作SEを維持する。
-        if (_startSound != null && _startSound.clip != null)
-        {
-            _startSound.Play();
-        }
+        _diveTransition.TryPlayToMainScene(_bgm);
     }
 
     /// <summary>

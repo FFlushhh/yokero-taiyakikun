@@ -661,19 +661,56 @@ public sealed class BubbleTransitionPlayModeTests
     }
 
     [UnityTest]
+    public IEnumerator StartGame_PlaysDiveOnlyOnAcceptedInput()
+    {
+        yield return SceneManager.LoadSceneAsync("TitleScene");
+        Focus(FindTransition());
+        Component title = FindManager("TitleManager");
+        title.GetType().GetMethod("StartGame").Invoke(title, null);
+        Assert.That(DiveSound(title).isPlaying, Is.False, "登場演出中に潜水音が鳴りました。");
+        yield return WaitFor(() => !Running, "初回演出が終了しません。");
+        yield return CheckDivePlayback(title, "StartGame");
+    }
+
+    private static AudioSource DiveSound(Component manager)
+    {
+        var dive = (Component)manager.GetType().GetField("_diveTransition", Instance).GetValue(manager);
+        return (AudioSource)dive.GetType().GetField("_diveSE", Instance).GetValue(dive);
+    }
+
+    private static IEnumerator CheckDivePlayback(Component manager, string method)
+    {
+        AudioSource source = DiveSound(manager);
+        MethodInfo start = manager.GetType().GetMethod(method);
+        start.Invoke(manager, null);
+        bool started = source.isPlaying;
+
+        // 再生をいったん止め、拒否された連打で再開しないことを確認する。
+        source.Stop();
+        start.Invoke(manager, null);
+        start.Invoke(manager, null);
+        bool restarted = source.isPlaying;
+
+        yield return WaitFor(() => SceneManager.GetActiveScene().name == "MainScene",
+            $"{method} からの遷移に失敗しました。");
+        yield return WaitFor(() => !(bool)Type.GetType("DiveSceneTransition, Assembly-CSharp", true)
+            .GetProperty("IsTransitioning").GetValue(null), "ダイブ演出が完了しません。");
+        Assert.That(started, Is.True, "潜水音が再生されませんでした。");
+        Assert.That(restarted, Is.False, "連打で潜水音が再生されました。");
+    }
+
+    [UnityTest]
     public IEnumerator Retry_WithoutTitleLoad_UnloadsResult()
     {
         yield return SceneManager.LoadSceneAsync("ResultScene");
         Component result = FindManager("ResultManager");
+        result.GetType().GetMethod("Retry").Invoke(result, null);
+        Assert.That(DiveSound(result).isPlaying, Is.False, "リトライの受付前に潜水音が鳴りました。");
         yield return WaitForResultReady(result);
         Assert.That(SceneManager.GetSceneByName("TitleScene").isLoaded, Is.False);
         Component staged = FindTransition();
         Assert.That(staged, Is.Not.Null);
-        result.GetType().GetMethod("Retry").Invoke(result, null);
-        yield return WaitFor(() => SceneManager.GetActiveScene().name == "MainScene",
-            "リトライに失敗しました。");
-        yield return WaitFor(() => !(bool)Type.GetType("DiveSceneTransition, Assembly-CSharp", true)
-            .GetProperty("IsTransitioning").GetValue(null), "ダイブ演出が完了しません。");
+        yield return CheckDivePlayback(result, "Retry");
         Assert.That(SceneManager.GetSceneByName("TitleScene").isLoaded, Is.False);
         Assert.That(SceneManager.GetSceneByName("ResultScene").isLoaded, Is.False);
         Assert.That(Running, Is.False);
