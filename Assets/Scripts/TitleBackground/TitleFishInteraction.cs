@@ -15,8 +15,8 @@ public sealed class TitleFishInteraction : MonoBehaviour
     [SerializeField] private float _mousePadding = 6, _touchPadding = 12, _referenceHeight = 1080;
     private static readonly Unity.Profiling.ProfilerMarker Hit = new("TitleFish.HitTest");
 
-    internal bool TryConsume(Camera camera, Vector2 point, bool touch, TitleSeaweedInteraction foreground,
-        SpriteRenderer leaf, Func<Vector2, bool> hitsUi)
+    internal bool TryHit(Camera camera, Vector2 point, bool touch, TitleSeaweedInteraction foreground,
+        SpriteRenderer leaf, Func<Vector2, bool> hitsUi, bool triggerEscape)
     {
         using var sample = Hit.Auto();
         if (!isActiveAndEnabled || !camera || !camera.isActiveAndEnabled || !camera.orthographic ||
@@ -59,7 +59,7 @@ public sealed class TitleFishInteraction : MonoBehaviour
         }
         // 受付待ちでも奥の個体には伝播させない。
         if (best == null) return false;
-        best.swim.TryEscape(y);
+        if (triggerEscape) best.swim.TryEscape(y);
         return true;
     }
 

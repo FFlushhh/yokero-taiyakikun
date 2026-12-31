@@ -13,6 +13,7 @@ public sealed class TitleSeaweedInteraction : MonoBehaviour
     [SerializeField] private float _mousePadding = 6f, _touchPadding = 12f;
     [SerializeField] private float _referenceHeight = 1080f, _centerRatio = .03f;
     private bool _warned;
+    private Surface _hovered;
 
     private void Warn()
     {
@@ -24,19 +25,53 @@ public sealed class TitleSeaweedInteraction : MonoBehaviour
     public bool TryReact(Camera camera, Vector2 point, bool touch,
         TitleFishInteraction fish = null, Func<Vector2, bool> hitsUi = null)
     {
+        var leaf = FindLeaf(camera, point, touch, out bool complete);
+        if (!touch) ClearHover();
+        if (complete && fish && fish.TryHit(camera, point, touch, this, leaf?.renderer, hitsUi, triggerEscape: true))
+            return true;
+        if (leaf == null) return false;
+        if (!touch) _hovered = leaf;
+        React(leaf, point);
+        return true;
+    }
+
+    public void UpdateHover(Camera camera, Vector2 point, TitleFishInteraction fish, Func<Vector2, bool> hitsUi)
+    {
+        var leaf = FindLeaf(camera, point, false, out bool complete);
+        // 手前の魚影は葉を遮るが、カーソルの移動だけでは逃がさない。
+        if (leaf != null && complete && fish &&
+            fish.TryHit(camera, point, false, this, leaf.renderer, hitsUi, triggerEscape: false))
+            leaf = null;
+
+        if (leaf == _hovered) return;
+        _hovered = leaf;
+        if (leaf != null) React(leaf, point);
+    }
+
+    public void ClearHover() => _hovered = null;
+
+    private void React(Surface leaf, Vector2 point)
+    {
+        float offset = leaf.ToImage(point).x / leaf.mask.Width - .5f;
+        leaf.sway.React(leaf.renderer.flipX ? -offset : offset, _centerRatio);
+    }
+
+    private Surface FindLeaf(Camera camera, Vector2 point, bool touch, out bool complete)
+    {
+        complete = false;
         if (!isActiveAndEnabled || !camera || !camera.isActiveAndEnabled || !camera.orthographic
             || !float.IsFinite(point.x) || !float.IsFinite(point.y) || !camera.pixelRect.Contains(point)
-            || _targets == null || _targets.Length == 0) return false;
+            || _targets == null || _targets.Length == 0) return null;
 
         // 岩の欠損時は、隠れた対象の誤反応を避ける。背景演出は呼び出し元で続行する。
-        if (_rocks == null || _rocks.Length != 6) { Warn(); return false; }
+        if (_rocks == null || _rocks.Length != 6) { Warn(); return null; }
         foreach (var rock in _rocks)
-            if (rock == null || !rock.Prepare(camera)) { Warn(); return false; }
+            if (rock == null || !rock.Prepare(camera)) { Warn(); return null; }
 
         float radius = (touch ? _touchPadding : _mousePadding) * camera.pixelRect.height / _referenceHeight;
         if (!float.IsFinite(radius) || radius < 0 || !float.IsFinite(_referenceHeight) || _referenceHeight <= 0
-            || !float.IsFinite(_centerRatio) || _centerRatio < 0 || _centerRatio > .5f) return false;
-        bool complete = true;
+            || !float.IsFinite(_centerRatio) || _centerRatio < 0 || _centerRatio > .5f) return null;
+        complete = true;
         Surface best = null;
         float distance = float.PositiveInfinity;
         // 全株で直接命中を調べ終えてから、必要なときだけ余白を探索する。
@@ -60,14 +95,7 @@ public sealed class TitleSeaweedInteraction : MonoBehaviour
                 distance = d;
             }
         }
-        // 海藻の反応を確定する前に、候補より手前の魚影に入力を渡す。
-        // 再受付待ちでも命中した魚影の奥には伝播させない。
-        if (complete && fish && fish.TryConsume(camera, point, touch, this, best?.renderer, hitsUi))
-            return true;
-        if (best == null) return false;
-        float offset = best.ToImage(point).x / best.mask.Width - .5f;
-        best.sway.React(best.renderer.flipX ? -offset : offset, _centerRatio);
-        return true;
+        return best;
     }
 
     internal static int CompareOrder(SpriteRenderer a, SpriteRenderer b)
@@ -97,6 +125,7 @@ public sealed class TitleSeaweedInteraction : MonoBehaviour
 
     public void ClearReactions()
     {
+        ClearHover();
         if (_targets == null) return;
         foreach (var target in _targets)
             if (target != null && target.sway && target.sway.isActiveAndEnabled) target.sway.ClearReaction();
