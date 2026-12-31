@@ -51,6 +51,91 @@ public sealed partial class TitleBubblePopControllerTests
         Canvas.ForceUpdateCanvases();
     }
 
+    private IEnumerator MoveCursor(Vector2 point)
+    {
+        _inputFixture.Move(_testMouse.position, point, queueEventOnly: true);
+        yield return ProcessPress();
+    }
+
+    [UnityTest]
+    public IEnumerator Seaweed_Hover_ReactsOncePerEntryAndStillAcceptsClicks()
+    {
+        InstallFeedback();
+        using var f = new SeaweedFixture(this);
+        ConnectSeaweed(f);
+        yield return ProcessPress();
+        yield return MoveCursor(f.Point(-5));
+        Assert.AreEqual(-1, f.Direction);
+        yield return MoveCursor(f.Point(5));
+        Assert.AreEqual(-1, f.Direction, "同じ株の上では揺れをやり直さない");
+        yield return MoveCursor(f.Point(30));
+        yield return MoveCursor(f.Point(5));
+        Assert.AreEqual(1, f.Direction);
+        Assert.Zero(Plays);
+
+        yield return MoveCursor(f.Point(-5));
+        _inputFixture.Press(_testMouse.leftButton, queueEventOnly: true);
+        yield return ProcessPress();
+        Assert.AreEqual(-1, f.Direction);
+        Assert.AreEqual(1, Plays);
+    }
+
+    [UnityTest]
+    public IEnumerator Seaweed_Hover_SwitchesPlantsAndRespectsInputLock()
+    {
+        InstallFeedback();
+        using var f = new SeaweedFixture(this);
+        ConnectSeaweed(f);
+        f.Other.transform.position = Vector3.right * .5f;
+        f.Other.gameObject.SetActive(true);
+        yield return ProcessPress();
+        yield return MoveCursor(f.Point(-5));
+        yield return MoveCursor(f.Point(59));
+        Assert.AreEqual(-1, f.Direction);
+        Assert.AreEqual(1, TitlePlayTestUtil.GetField(f.Other, "_direction"));
+
+        _controller.IsTransitionInputBlocked = true;
+        yield return MoveCursor(f.Point(-5));
+        _controller.IsTransitionInputBlocked = false;
+        yield return ProcessPress();
+        Assert.Zero(f.Direction, "操作再開時に静止中のカーソルでは発火しない");
+        yield return MoveCursor(f.Point(5));
+        Assert.AreEqual(1, f.Direction);
+        Assert.Zero(Plays);
+    }
+
+    [UnityTest]
+    public IEnumerator Seaweed_Hover_RespectsBubbleRockAndFishWithoutTriggeringThem()
+    {
+        InstallFeedback();
+        using var f = new SeaweedFixture(this);
+        ConnectSeaweed(f);
+        var fish = MakeFish(f, -80);
+        ConnectFish(f, fish);
+        f.Leaf.gameObject.SetActive(true);
+        yield return ProcessPress();
+
+        Emit(Vector3.zero);
+        yield return MoveCursor(Center);
+        Assert.Zero(f.Direction);
+        Assert.Zero(_eventCount);
+        Assert.AreEqual(1, _particles.particleCount);
+        _particles.Clear();
+        f.Rock.enabled = true;
+        yield return MoveCursor(f.Point(-5));
+        Assert.Zero(f.Direction);
+        f.Rock.enabled = false;
+        f.Leaf.GetComponent<SpriteRenderer>().sortingOrder = -91;
+        yield return MoveCursor(f.Point(5));
+        Assert.Zero(f.Direction);
+        Assert.IsFalse(fish.swim.Escaping);
+        yield return MoveCursor(f.Point(30));
+        f.Leaf.GetComponent<SpriteRenderer>().sortingOrder = -50;
+        yield return MoveCursor(f.Point(-5));
+        Assert.AreEqual(-1, f.Direction);
+        Assert.Zero(Plays);
+    }
+
     [UnityTest]
     public IEnumerator Seaweed_MousePress_OnceAndClearOnFocusLoss()
     {

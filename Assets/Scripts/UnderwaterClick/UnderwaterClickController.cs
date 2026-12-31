@@ -4,7 +4,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-/// <summary>背景の押下だけを受理する。既存UIや泡の入力は消費しない。</summary>
+/// <summary>背景の押下とタイトルの海藻へのカーソル移動を受理する。既存UIや泡の入力は消費しない。</summary>
 [RequireComponent(typeof(UnderwaterClickEffect))]
 public sealed class UnderwaterClickController : MonoBehaviour
 {
@@ -26,6 +26,7 @@ public sealed class UnderwaterClickController : MonoBehaviour
     private bool _focused, _waitForRelease, _touching, _wasOpen;
     private int _mouseFrame = -1;
     private Vector2 _mousePoint, _touchPoint;
+    private Vector2? _lastMousePosition;
     private double _releasedAt = double.NegativeInfinity;
     private bool IsTitle => _sceneType == SceneType.Title;
 
@@ -70,6 +71,7 @@ public sealed class UnderwaterClickController : MonoBehaviour
     private void OnApplicationFocus(bool focused)
     {
         _focused = focused;
+        _lastMousePosition = Mouse.current?.position.ReadValue();
         Close();
         _waitForRelease = AnyTouch() || Mouse.current?.leftButton.isPressed == true;
     }
@@ -115,6 +117,12 @@ public sealed class UnderwaterClickController : MonoBehaviour
     // 通常泡のUpdateとUIイベントが完了した後に、同一フレームの候補を統合する。
     private void LateUpdate()
     {
+        // 操作ロック中やタッチ中の移動を、解除後に持ち越さない。
+        var mouse = IsTitle && _seaweed ? Mouse.current : null;
+        Vector2? position = mouse?.position.ReadValue();
+        bool moved = position.HasValue && _lastMousePosition.HasValue && position.Value != _lastMousePosition.Value;
+        _lastMousePosition = position;
+
         bool mousePressed = _mouseFrame == Time.frameCount;
         _mouseFrame = -1;
         bool held = AnyTouch();
@@ -146,24 +154,46 @@ public sealed class UnderwaterClickController : MonoBehaviour
             return;
         }
 
-        if (!mousePressed || held) return;
-        // Webでタップ直後に届く同じ位置の互換マウス入力だけを除外する。
-        if (Time.unscaledTimeAsDouble - _releasedAt <= .1 && Near(_mousePoint, _touchPoint)) return;
-        TryPlay(_mousePoint, false);
+        if (held) return;
+        if (mousePressed)
+        {
+            if (!IsCompatibilityMouse(_mousePoint)) TryPlay(_mousePoint, false);
+            return;
+        }
+
+        if (!moved || mouse.leftButton.isPressed || mouse.leftButton.wasPressedThisFrame) return;
+        Vector2 point = position.Value;
+        if (IsCompatibilityMouse(point)) return;
+        if (!TryGetBackgroundPoint(point, out var camera, out _) || _bubblePopController.IsBubbleAt(point))
+        {
+            _seaweed.ClearHover();
+            return;
+        }
+        _seaweed.UpdateHover(camera, point, _fish, _uiFilter);
+    }
+
+    // Webでタップ直後に届く同じ位置の互換マウス入力だけを除外する。
+    private bool IsCompatibilityMouse(Vector2 point) =>
+        Time.unscaledTimeAsDouble - _releasedAt <= .1 && Near(point, _touchPoint);
+
+    private bool TryGetBackgroundPoint(Vector2 point, out Camera camera, out Vector2 local)
+    {
+        camera = null;
+        local = default;
+        if (!float.IsFinite(point.x) || !float.IsFinite(point.y) ||
+            point.x < 0 || point.y < 0 || point.x >= Screen.width || point.y >= Screen.height) return false;
+        if (_canvas.renderMode != RenderMode.ScreenSpaceOverlay)
+        {
+            camera = _canvas.worldCamera;
+            if (!camera || !camera.isActiveAndEnabled || !camera.pixelRect.Contains(point)) return false;
+        }
+        return RectTransformUtility.ScreenPointToLocalPointInRectangle(_root, point, camera, out local) &&
+            _root.rect.Contains(local) && !HitsUi(point);
     }
 
     private void TryPlay(Vector2 point, bool touch)
     {
-        if (!float.IsFinite(point.x) || !float.IsFinite(point.y) ||
-            point.x < 0 || point.y < 0 || point.x >= Screen.width || point.y >= Screen.height) return;
-        Camera camera = null;
-        if (_canvas.renderMode != RenderMode.ScreenSpaceOverlay)
-        {
-            camera = _canvas.worldCamera;
-            if (!camera || !camera.isActiveAndEnabled || !camera.pixelRect.Contains(point)) return;
-        }
-        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_root, point, camera, out var local) ||
-            !_root.rect.Contains(local) || HitsUi(point)) return;
+        if (!TryGetBackgroundPoint(point, out var camera, out var local)) return;
 
         // 互換マウスで既に同じ粒子が削除された場合も、空白とは扱わない。
         if (IsTitle && touch &&
