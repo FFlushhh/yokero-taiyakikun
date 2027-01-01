@@ -31,6 +31,16 @@ Unity Editorのバージョンは`ProjectSettings/ProjectVersion.txt`、パッ�
 プロジェクトが使用するパッケージは`Packages/manifest.json`で管理されています。依存関係の詳細は`Packages/packages-lock.json`を参照してください。
 
 <a id="unityroom"></a>
+### ランキング入りの祝福音
+
+公開リポジトリには音源を含めません。再生する場合は[出典と条件](ASSET_CREDITS.md)を確認し、利用できる編集済みファイルを `Assets/Resources/RankingEntry.wav` に置きます。WAVと対応する `.meta` はローカルで管理し、強制追加しないでください。
+
+- 採用版はステレオ、PCM 16 bit、48 kHz、67,138フレーム（約1.399秒）。末尾の残響を残しています。
+- Audio Import Settings で Force To Mono と Load In Background をオフ、Preload Audio Data をオンにします。Default は Decompress On Load、PCM、Preserve Sample Rate に設定して Apply を押します。
+- ResultScene の ResultManager 直下にある RankingEntrySE は2D、音量0.75、Play On Awake と Loop はオフです。クリップは割り当てません。入賞時だけ Awake で読み込み、ランキング表示時に一度だけ再生します。
+- EditMode と PlayMode の LocalAudio カテゴリは実素材が必要です。未配置での無視は合格に含めません。公開前は両方を合格させ、WebGLで初回再生も確認してください。
+- 60秒未満と以上で入賞と圏外を確認します。入賞時は文字と同時に聞こえ、連打や再挑戦で重複せず、圏外ではスキップの有無を問わず鳴らないことを確認します。ボタン表示は入賞表示の約1.8秒後です。
+
 ### unityroom版のランキング設定
 
 通常の開発やEditorでのテストに認証キーは不要です。[公式SDK v0.1.0](https://github.com/unityroom/unityroom-sdk/tree/v0.1.0) はPackage Managerで取得します。
