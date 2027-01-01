@@ -37,3 +37,7 @@ __MACOSX.meta
 # unityroom HMAC key (local Web build only)
 /Assets/Resources/UnityroomHmacKey.txt
 /Assets/Resources/UnityroomHmacKey.txt.meta
+
+# ランキング入り効果音は配布元から各自で取得する
+/Assets/Resources/RankingEntry.wav
+/Assets/Resources/RankingEntry.wav.meta

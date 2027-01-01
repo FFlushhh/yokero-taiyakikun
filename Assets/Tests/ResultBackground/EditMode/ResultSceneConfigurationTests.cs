@@ -14,6 +14,7 @@
  * 実行時エラーおよび誤操作を防止する。
  *
  * 【主なテスト内容】
+ * - ランクイン音とBGMの独立性、ローカル音源の設定
  * - ResultManagerと背景オブジェクトの参照
  * - ゲームクリア条件
  * - 背景の親子関係およびTransform設定
@@ -67,6 +68,51 @@ public sealed class ResultSceneConfigurationTests
     private GameObject _backgroundParent;
     private GameObject _gameOverRoot;
     private GameObject _gameClearRoot;
+
+    [Test]
+    public void RankingEntrySource_IsDedicatedAndDoesNotAutoPlay()
+    {
+        var source = (AudioSource)GetField("_rankingEntrySource");
+        Assert.That(source, Is.Not.Null);
+        Assert.That(source.isActiveAndEnabled, Is.True);
+        Assert.That(source.transform.parent, Is.EqualTo(_resultManager.transform));
+        Assert.That(source, Is.Not.SameAs(GetField("_bgm")));
+        Assert.That(source.clip, Is.Null);
+        Assert.That(source.playOnAwake || source.loop || source.mute, Is.False);
+        Assert.That(source.spatialBlend, Is.Zero);
+        Assert.That(source.dopplerLevel, Is.Zero);
+        Assert.That(source.panStereo, Is.Zero);
+        Assert.That(source.pitch, Is.EqualTo(1f));
+        Assert.That(source.volume, Is.EqualTo(0.75f).Within(0.0001f));
+        Assert.That(GetField("_showRankingDelay"), Is.EqualTo(1.5f));
+        Assert.That(GetField("_highlightDuration"), Is.EqualTo(0.8f));
+        Assert.That(GetField("_showButtonsDelay"), Is.EqualTo(1f));
+        Assert.That(GetField("_inputQuietDuration"), Is.EqualTo(0.25f));
+    }
+
+    [Test, Category("LocalAudio")]
+    public void LocalRankingEntry_HasExpectedImportSettings()
+    {
+        const string path = "Assets/Resources/RankingEntry.wav";
+        if (!System.IO.File.Exists(path))
+        {
+            Assert.Ignore("公開版には音源を同梱しません。公開ビルド前は導入して再検証してください。");
+        }
+
+        var clip = Resources.Load<AudioClip>("RankingEntry");
+        Assert.That(clip, Is.Not.Null);
+        Assert.That(UnityEditor.AssetDatabase.GetAssetPath(clip), Is.EqualTo(path));
+        Assert.That(clip.channels, Is.EqualTo(2));
+        Assert.That(clip.frequency, Is.EqualTo(48000));
+        Assert.That(clip.samples, Is.EqualTo(67138));
+        var importer = (UnityEditor.AudioImporter)UnityEditor.AssetImporter.GetAtPath(path);
+        var settings = importer.defaultSampleSettings;
+        Assert.That(importer.forceToMono || importer.loadInBackground, Is.False);
+        Assert.That(settings.preloadAudioData, Is.True);
+        Assert.That(settings.loadType, Is.EqualTo(AudioClipLoadType.DecompressOnLoad));
+        Assert.That(settings.compressionFormat, Is.EqualTo(AudioCompressionFormat.PCM));
+        Assert.That(settings.sampleRateSetting, Is.EqualTo(UnityEditor.AudioSampleRateSetting.PreserveSampleRate));
+    }
 
     [SetUp]
     public void SetUp()
