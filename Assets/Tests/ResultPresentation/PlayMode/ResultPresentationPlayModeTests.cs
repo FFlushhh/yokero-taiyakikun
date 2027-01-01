@@ -14,6 +14,7 @@
  * 非同期処理および状態管理の安定性を確認する。
  *
  * 【主なテスト内容】
+ * - ランクイン表示と祝福音の同時性・回数、音源欠落時の進行
  * - 生存時間・ランキング・ボタンの表示順序
  * - ランキング表示前および表示後のスキップ
  * - ランキング1～5位でのスキップ禁止
@@ -65,6 +66,209 @@ using Object = UnityEngine.Object;
 
 public sealed partial class ResultPresentationPlayModeTests
 {
+#if UNITY_EDITOR
+    private AudioClip _testRankingClip;
+    private RankingDisplayProbe _displayProbe;
+    private int _requestCount;
+    private int _requestFrame;
+    private bool _correctRequest;
+    private string _audioCondition;
+
+    // Awakeで順位を確定した後、Startで入場演出が始まる前に観測を開始する。
+    private void ObserveRankingAudio(Scene scene, LoadSceneMode mode)
+    {
+        if (scene.name != SceneName)
+            return;
+
+        var type = Type.GetType("ResultManager, Assembly-CSharp");
+        foreach (var root in scene.GetRootGameObjects())
+        {
+            var manager = root.GetComponentInChildren(type, true);
+            if (manager == null)
+                continue;
+
+            _resultManager = manager;
+            var panel = GetField<GameObject>("_rankingPanel");
+            _displayProbe = panel.AddComponent<RankingDisplayProbe>();
+            var text = GetField<TMP_Text>("_rankingText");
+            var source = GetField<AudioSource>("_rankingEntrySource");
+            var bgm = GetField<AudioSource>("_bgm");
+            var clip = _testRankingClip;
+            if (_audioCondition == "local")
+                clip = GetField<AudioClip>("_rankingEntryClip");
+            else
+                type.GetField("_rankingEntryClip", MemberFlags).SetValue(manager,
+                    _audioCondition == "missingClip" ? null : clip);
+            if (_audioCondition == "missingSource")
+                type.GetField("_rankingEntrySource", MemberFlags).SetValue(manager, null);
+            if (_audioCondition == "disabled")
+                source.enabled = false;
+
+            Action<AudioSource, AudioClip> observe = (actual, sound) =>
+            {
+                _requestCount++;
+                _requestFrame = Time.frameCount;
+                _correctRequest = actual == source && actual != bgm && sound == clip &&
+                    text.gameObject.activeInHierarchy && text.text.Contains("ランクイン！");
+            };
+            type.GetField("RankingEntryRequested", MemberFlags).SetValue(manager, observe);
+            return;
+        }
+    }
+
+    private IEnumerator LoadWithRankingAudio(float score, float[] ranks, string condition = "")
+    {
+        _requestCount = 0;
+        _requestFrame = -1;
+        _correctRequest = false;
+        _displayProbe = null;
+        _audioCondition = condition;
+        if (_testRankingClip == null)
+            _testRankingClip = AudioClip.Create("TestRanking", 11200, 1, 8000, false);
+
+        SceneManager.sceneLoaded += ObserveRankingAudio;
+        try
+        {
+            yield return LoadResultScene(score, ranks);
+        }
+        finally
+        {
+            SceneManager.sceneLoaded -= ObserveRankingAudio;
+        }
+
+        Assert.That(_displayProbe, Is.Not.Null);
+        Assert.That(_displayProbe.FirstFrame, Is.EqualTo(-1));
+        Assert.That(_requestCount, Is.Zero);
+    }
+
+    [UnityTest, Category("LocalAudio")]
+    public IEnumerator RankingSound_LocalClip_IsLoadedOnlyForNewRank()
+    {
+        var expected = Resources.Load<AudioClip>("RankingEntry");
+        if (expected == null)
+            Assert.Ignore("実音源を配置し、公開前に再実行してください。");
+
+        yield return LoadWithRankingAudio(0f, new float[RankingCount], "local");
+        Assert.That(GetField<AudioClip>("_rankingEntryClip"), Is.Null);
+        yield return WaitForReady();
+        Assert.That(_requestCount, Is.Zero);
+
+        yield return LoadWithRankingAudio(1f, new float[RankingCount], "local");
+        Assert.That(GetField<AudioClip>("_rankingEntryClip"), Is.SameAs(expected));
+        yield return WaitForReady();
+        Assert.That(_requestCount, Is.EqualTo(1));
+        Assert.That(_correctRequest, Is.True);
+    }
+
+    [UnityTest]
+    public IEnumerator RankingSound_RapidClicksDuringHighlight_DoNotRepeat()
+    {
+        yield return LoadWithRankingAudio(1f, new float[RankingCount]);
+        yield return WaitUntilCondition(() => _displayProbe.FirstFrame >= 0,
+            "ランキングが表示されませんでした。");
+        Assert.That(_requestCount, Is.EqualTo(1));
+        for (int i = 0; i < 3; i++)
+        {
+            InvokeMethod("BeginResultPresentation");
+            yield return Click(GetCanvasCenter());
+        }
+        yield return WaitForReady();
+        Assert.That(_requestCount, Is.EqualTo(1));
+    }
+
+    [UnityTest]
+    public IEnumerator RankingSound_WhilePaused_StopsOnDisable()
+    {
+        Time.timeScale = 0f;
+        yield return LoadWithRankingAudio(30f, new float[RankingCount]);
+        yield return WaitUntilCondition(() => _requestCount > 0, "祝福音の要求がありません。");
+        var source = GetField<AudioSource>("_rankingEntrySource");
+        ((Behaviour)_resultManager).enabled = false;
+        yield return null;
+        Assert.That(source.isPlaying, Is.False);
+        Assert.That(_requestCount, Is.EqualTo(1));
+        Assert.That(GetState(), Is.EqualTo(StoppedState));
+    }
+
+    // 同点は既存記録の後に挿入し、5位同点は圏外。
+    private static readonly Dictionary<int, int> AudioRanks = new Dictionary<int, int>
+    {
+        { 12000, 0 }, { 10000, 1 }, { 8000, 2 }, { 6000, 3 }, { 5999, 3 },
+        { 2001, 4 }, { 2000, -1 }, { 1999, -1 }, { 0, -1 }
+    };
+
+    private static IEnumerable<int> AudioScores => AudioRanks.Keys;
+
+    [UnityTest]
+    public IEnumerator RankingSound_MatchesFirstDisplay(
+        [ValueSource(nameof(AudioScores))] int score)
+    {
+        int index = AudioRanks[score];
+        yield return LoadWithRankingAudio(score / 100f, new[] { 100f, 80f, 60f, 40f, 20f });
+        Assert.That(GetField<int>("_newRankIndex"), Is.EqualTo(index));
+        var bgm = GetField<AudioSource>("_bgm");
+        var music = bgm.clip;
+        float volume = bgm.volume;
+        InvokeMethod("BeginResultPresentation");
+        // 5位同点ではスキップせず、通常進行でも無音であることを確認する。
+        if (score != 2000)
+            yield return Click(GetCanvasCenter());
+        yield return WaitForReady();
+        Assert.That(_displayProbe.FirstFrame, Is.GreaterThanOrEqualTo(0));
+        Assert.That(_requestCount, Is.EqualTo(index < 0 ? 0 : 1));
+        if (index >= 0)
+        {
+            Assert.That(_correctRequest, Is.True);
+            Assert.That(_requestFrame, Is.EqualTo(_displayProbe.FirstFrame));
+        }
+
+        Assert.That(bgm.clip, Is.SameAs(music));
+        Assert.That(bgm.volume, Is.EqualTo(volume));
+        Assert.That(bgm.loop, Is.True);
+        AssertInputUnlocked();
+    }
+
+    private static readonly string[] MissingAudio = { "missingClip", "missingSource", "disabled" };
+
+    [UnityTest]
+    public IEnumerator RankingSound_Unavailable_PreservesPresentation(
+        [ValueSource(nameof(MissingAudio))] string condition)
+    {
+        yield return LoadWithRankingAudio(10f, new float[RankingCount], condition);
+        yield return WaitForReady();
+        Assert.That(_requestCount, Is.Zero);
+        Assert.That(_rankingText.text, Does.Contain("ランクイン！"));
+        Assert.That(_rankingText.alpha, Is.EqualTo(1f));
+        AssertInputUnlocked();
+    }
+
+    [UnityTest]
+    public IEnumerator RankingSound_ReloadAndFocus_DoNotReplay()
+    {
+        foreach (float score in new[] { 10f, 60f, 80f, 90f })
+        {
+            float[] ranks = score == 60f ? new[] { 90f, 80f, 70f, 60f, 60f } : new float[RankingCount];
+            yield return LoadWithRankingAudio(score, ranks);
+            yield return WaitForReady();
+            InvokeMethod("OnApplicationFocus", false);
+            InvokeMethod("OnApplicationFocus", true);
+            yield return WaitForReady();
+            Assert.That(_requestCount, Is.EqualTo(score == 60f ? 0 : 1));
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator RankingSound_DisabledBeforeDisplay_DoesNotPlay()
+    {
+        yield return LoadWithRankingAudio(10f, new float[RankingCount]);
+        ((Behaviour)_resultManager).enabled = false;
+        yield return null;
+        Assert.That(GetState(), Is.EqualTo(StoppedState));
+        Assert.That(_requestCount, Is.Zero);
+        Assert.That(_displayProbe.FirstFrame, Is.EqualTo(-1));
+    }
+#endif
+
     private const string SceneName = "ResultScene";
     private const string SurvivalTimeKey = "V4_LastSurvivalTime";
 
@@ -209,6 +413,11 @@ public sealed partial class ResultPresentationPlayModeTests
         }
         finally
         {
+#if UNITY_EDITOR
+            SceneManager.sceneLoaded -= ObserveRankingAudio;
+            if (_testRankingClip != null)
+                Object.Destroy(_testRankingClip);
+#endif
             RestorePlayerPrefs();
 
             Time.timeScale = _originalTimeScale;
@@ -2073,3 +2282,16 @@ public sealed partial class ResultPresentationPlayModeTests
         PlayerPrefs.Save();
     }
 }
+#if UNITY_EDITOR
+// パネル自身の初回表示を、再生要求とは独立に記録する。
+public sealed class RankingDisplayProbe : MonoBehaviour
+{
+    public int FirstFrame { get; private set; } = -1;
+
+    private void OnEnable()
+    {
+        if (FirstFrame < 0)
+            FirstFrame = Time.frameCount;
+    }
+}
+#endif
