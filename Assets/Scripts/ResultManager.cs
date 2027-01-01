@@ -80,6 +80,15 @@ public sealed class ResultManager : MonoBehaviour
     [Header("Audio Sources")]
     [SerializeField] private AudioSource _bgm;
 
+    private const string RankingEntryClipPath = "RankingEntry";
+    [SerializeField] private AudioSource _rankingEntrySource;
+    private AudioClip _rankingEntryClip;
+
+#if UNITY_EDITOR
+    // 音声デバイスに依存せず、実際の再生要求をテストで観測する。
+    internal Action<AudioSource, AudioClip> RankingEntryRequested;
+#endif
+
     private readonly int[] _ranks = new int[RankingCount];
 
     private PresentationState _state =
@@ -122,6 +131,12 @@ public sealed class ResultManager : MonoBehaviour
 
         LoadRanking();
         UpdateRanking();
+
+        // 公開リポジトリには素材を含めない。表示フレームでの読み込みも避ける。
+        if (_newRankIndex != NoRankIndex)
+        {
+            _rankingEntryClip = Resources.Load<AudioClip>(RankingEntryClipPath);
+        }
     }
 
     internal BubbleSceneTransition PreparedReturn { get; private set; }
@@ -149,6 +164,12 @@ public sealed class ResultManager : MonoBehaviour
     private void OnDisable()
     {
         _state = PresentationState.Stopped;
+        if (_rankingEntrySource != null && _rankingEntrySource != _bgm &&
+            _rankingEntrySource.isActiveAndEnabled)
+        {
+            _rankingEntrySource.Stop();
+        }
+
         BubbleSceneTransition prepared = TakePreparedReturn();
         if (prepared != null)
         {
@@ -295,6 +316,9 @@ public sealed class ResultManager : MonoBehaviour
 
             if (!CanSkip)
             {
+                // 金色の行を表示したフレームで一度だけ鳴らす。
+                cancellationToken.ThrowIfCancellationRequested();
+                PlayRankingEntrySound();
                 await HighlightNewRecordAsync(
                     cancellationToken);
             }
@@ -314,6 +338,21 @@ public sealed class ResultManager : MonoBehaviour
         {
             // 無効化または破棄による正常な処理終了
         }
+    }
+
+    private void PlayRankingEntrySound()
+    {
+        if (!isActiveAndEnabled || _rankingEntrySource == null ||
+            _rankingEntrySource == _bgm || !_rankingEntrySource.isActiveAndEnabled ||
+            _rankingEntryClip == null || _rankingEntryClip.loadState == AudioDataLoadState.Failed)
+        {
+            return;
+        }
+
+        _rankingEntrySource.PlayOneShot(_rankingEntryClip);
+#if UNITY_EDITOR
+        RankingEntryRequested?.Invoke(_rankingEntrySource, _rankingEntryClip);
+#endif
     }
 
     /// <summary>
